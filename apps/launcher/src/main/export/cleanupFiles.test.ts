@@ -32,8 +32,15 @@ async function setup() {
     await writeFile(path, content);
     return path;
   };
-  const collect = (games: DeleteLaterGame[]) =>
-    collectCleanupFiles(games, { locations, folderName: () => FOLDER });
+  const catalog = locations[2];
+  if (!catalog) throw new Error('no catalog location');
+  /** Files a Catalog install wrote, as `catalog_installs` holds them (location-relative). */
+  const collect = (games: DeleteLaterGame[], installed: string[] = []) =>
+    collectCleanupFiles(games, {
+      locations,
+      folderName: () => FOLDER,
+      installs: installed.map((relPath) => ({ locationId: catalog.id, relPath })),
+    });
   return { root, put, collect };
 }
 
@@ -140,15 +147,29 @@ describe('collectCleanupFiles', () => {
     expect(all).toHaveLength(3);
   });
 
-  it('FR-LIB-20: Catalog copies are notes', async () => {
+  it('FR-LIB-20: a Catalog install is a note', async () => {
     const { put, collect } = await setup();
     const inA = await put('A', 'x.gg');
     const inC = await put('C', 'x.gg');
 
-    const [result] = await collect([game('x.gg')]);
+    const [result] = await collect([game('x.gg')], [`${FOLDER}/X.GG`]);
 
     expect(result?.files.map((file) => file.path)).toEqual([inA]);
     expect(result?.notes).toEqual([{ kind: 'catalog', path: inC }]);
+  });
+
+  it('US-C14: a ROM kept in the Catalog folder without an install is deleted too', async () => {
+    const { put, collect } = await setup();
+    const inA = await put('A', '! Translated/x.gg');
+    const inC = await put('C', '! Translated/x.gg');
+
+    const [result] = await collect([game('! Translated/x.gg')]);
+
+    expect(result?.files).toEqual([
+      { path: inA, location: 'A', size: 1, folder: false },
+      { path: inC, location: 'C', size: 1, folder: false },
+    ]);
+    expect(result?.notes).toEqual([]);
   });
 
   it('FR-LIB-20: a game folder is one folder entry', async () => {

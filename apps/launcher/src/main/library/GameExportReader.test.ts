@@ -57,6 +57,25 @@ describe('GameExportReader.deleteLaterGames', () => {
   });
 });
 
+describe('GameExportReader.catalogInstallFiles', () => {
+  it('FR-LIB-20: lists every file Catalog installs wrote, with their location', async () => {
+    const { db, reader } = await setup();
+    const [game] = seedGames(db, 'nintendo-64', ['Homebrew']);
+    expect(reader.catalogInstallFiles()).toEqual([]);
+    db.$client
+      .prepare(
+        `insert into catalog_installs (game_id, catalog_item_id, version, files, location_id,
+           state, on_lapse, installed_at) values (?, 'item-1', 1, ?, 'loc-c', 'current', 'keep', ?)`,
+      )
+      .run(game, JSON.stringify(['Nintendo 64/Homebrew.z64', 'Nintendo 64/Homebrew.txt']), 'now');
+
+    expect(reader.catalogInstallFiles()).toEqual([
+      { locationId: 'loc-c', relPath: 'Nintendo 64/Homebrew.z64' },
+      { locationId: 'loc-c', relPath: 'Nintendo 64/Homebrew.txt' },
+    ]);
+  });
+});
+
 describe('GameExportReader', () => {
   it('FR-LIB-11: every game of a system, hidden and missing ones too, by title', async () => {
     const { db, reader } = await setup();

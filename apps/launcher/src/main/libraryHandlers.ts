@@ -114,6 +114,7 @@ export function createLibraryHandlers(deps: MainDeps): Pick<IpcHandlers, Library
             collectCleanupFiles(games, {
               locations: settings.storage.locations,
               folderName: (id) => systemFolderName(settings, findSystem(systems, id), id),
+              installs: library().exports.catalogInstallFiles(),
             }),
           pickPath: deps.pickScriptPath,
           clock: deps.clock,

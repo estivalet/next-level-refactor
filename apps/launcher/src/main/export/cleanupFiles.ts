@@ -1,6 +1,6 @@
 import { orderedLocations, type StorageLocation } from '@nextlevel/shared';
 import { readdir, stat } from 'node:fs/promises';
-import { extname, isAbsolute, join, relative } from 'node:path';
+import { extname, isAbsolute, join, relative, sep } from 'node:path';
 import type { DeleteLaterGame } from '../library/GameExportReader.ts';
 import { DISC_PATTERN, normalizeDiscName } from '../scan/discs.ts';
 import { PLAYLIST_EXTENSIONS, playlistReferences } from '../scan/playlists.ts';
@@ -35,6 +35,11 @@ export interface CleanupDeps {
   locations: readonly StorageLocation[];
   /** The system's folder name inside a location (as `expectedGamePath` resolves it). */
   folderName: (systemId: string) => string;
+  /**
+   * Files Catalog installs wrote (`catalog_installs`: location-relative, `/`-separated). Those
+   * are left to Uninstall; anything else, even in the Catalog folder, is the owner's ROM.
+   */
+  installs: ReadonlyArray<{ locationId: string; relPath: string }>;
 }
 
 type Found = { kind: 'file'; size: number } | { kind: 'folder' } | null;
@@ -90,7 +95,8 @@ async function discSiblings(dir: string, discGroup: string, ext: string): Promis
 /**
  * Finds every file of each Delete later game in every storage location (FR-LIB-20, US-C14):
  * playlists bring the files they name (inside the system folder only), disc sets their other
- * discs, and a game folder is one entry. Catalog (managed) copies become notes. Read-only; a file
+ * discs, and a game folder is one entry. Files a Catalog install wrote become notes (Uninstall
+ * removes them); other files in the Catalog folder are listed like any other. Read-only; a file
  * reached twice is listed once.
  */
 export async function collectCleanupFiles(
@@ -98,21 +104,28 @@ export async function collectCleanupFiles(
   deps: CleanupDeps,
 ): Promise<CleanupGame[]> {
   const seen = new Set<string>();
+  const installed = new Set(
+    deps.installs.map((file) => `${file.locationId}|${file.relPath.toLowerCase()}`),
+  );
   const result: CleanupGame[] = [];
   for (const game of games) {
     const entry: CleanupGame = { title: game.title, system: game.system, files: [], notes: [] };
     for (const location of orderedLocations(deps.locations)) {
       const systemDir = join(location.path, deps.folderName(game.systemId));
       const main = join(systemDir, ...game.relPath.split('/'));
-      if (location.managed) {
-        if (await lookup(main)) entry.notes.push({ kind: 'catalog', path: main });
-        continue;
-      }
+      const isInstalled = (path: string) =>
+        installed.has(
+          `${location.id}|${relative(location.path, path).split(sep).join('/').toLowerCase()}`,
+        );
       const add = async (path: string): Promise<void> => {
         if (seen.has(pathKey(path))) return;
         const found = await lookup(path);
         if (!found) return;
         seen.add(pathKey(path));
+        if (isInstalled(path)) {
+          entry.notes.push({ kind: 'catalog', path });
+          return;
+        }
         entry.files.push({
           path,
           location: location.name,
