@@ -111,6 +111,19 @@ export class GameExportReader {
     }));
   }
 
+  /**
+   * Every file a Catalog install wrote (location-relative, `/`-separated): the cleanup script
+   * leaves those to Uninstall (FR-LIB-20).
+   */
+  catalogInstallFiles(): Array<{ locationId: string; relPath: string }> {
+    return this.db.$client
+      .prepare(
+        `select i.location_id as locationId, f.value as relPath
+         from catalog_installs i, json_each(i.files) f order by i.game_id, f.key`,
+      )
+      .all() as Array<{ locationId: string; relPath: string }>;
+  }
+
   private toGame(row: RawExportRow): ExportGame {
     return {
       title: row.title,

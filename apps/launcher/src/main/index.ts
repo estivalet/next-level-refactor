@@ -199,6 +199,22 @@ async function pickScriptPath(defaultName: string): Promise<string | null> {
   return result.canceled || !result.filePath ? null : result.filePath;
 }
 
+/** An Open dialog for a gamelist.xml to import into a system (FR-LIB-11); null when cancelled. */
+async function pickGamelistPath(): Promise<string | null> {
+  // End-to-end tests can't drive the native dialog; development builds only.
+  const e2eFile = app.isPackaged ? undefined : process.env['NEXTLEVEL_E2E_PICK_GAMELIST'];
+  if (e2eFile) return e2eFile;
+  const window = BrowserWindow.getFocusedWindow();
+  const options = {
+    properties: ['openFile' as const],
+    filters: [{ name: 'gamelist.xml', extensions: ['xml'] }],
+  };
+  const result = await (window
+    ? dialog.showOpenDialog(window, options)
+    : dialog.showOpenDialog(options));
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+}
+
 /** Set in start(); settings changes reach it once it exists. */
 let updates: UpdateService | undefined;
 /** Set in start() once the library is open: settings changes may change folder filters. */
@@ -300,6 +316,7 @@ async function start(): Promise<void> {
     baseEnv: portable.originalEnv,
     moved: adopted.movedFrom ? { from: adopted.movedFrom, to: portable.root } : null,
     geminiKey: () => secrets.get('gemini.apiKey'),
+    pickGamelist: pickGamelistPath,
     onOpened: (parts) => {
       libraryParts = parts;
     },

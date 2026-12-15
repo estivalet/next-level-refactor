@@ -1,0 +1,46 @@
+import { stat, readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import type { EmitEvent } from '../ipc/events.ts';
+import { backupLibrary } from '../library/backupLibrary.ts';
+import { refreshFolderFilters } from '../library/folderFilters.ts';
+import { GamelistImportRepository } from '../library/GamelistImportRepository.ts';
+import type { LibraryDb } from '../library/openLibrary.ts';
+import { GamelistImportService } from './GamelistImportService.ts';
+
+export interface GamelistImportParts {
+  db: LibraryDb;
+  /** `<data>\backups`, where migrations also back up `library.db`. */
+  backupsDir: string;
+  systemExists: (systemId: string) => boolean;
+  /** A scan or a NextLevelOS import is running. */
+  busy: () => boolean;
+  /** The current folder filter settings (FR-LIB-18). */
+  folderFilters: () => Parameters<typeof refreshFolderFilters>[1];
+  emit: EmitEvent;
+  /** Native Open dialog for a gamelist.xml; null when cancelled. */
+  pickFile: () => Promise<string | null>;
+}
+
+/** The gamelist.xml import (FR-LIB-11, US-C15) on the open library, with the real disk. */
+export function createGamelistImport(parts: GamelistImportParts): GamelistImportService {
+  const { db } = parts;
+  const clock = () => new Date();
+  return new GamelistImportService({
+    repo: new GamelistImportRepository(db),
+    systemExists: parts.systemExists,
+    pickFile: parts.pickFile,
+    readFile: (path) => readFile(path),
+    fileSize: async (path) => (await stat(path)).size,
+    busy: parts.busy,
+    backup: () => backupLibrary(db.$client, parts.backupsDir, clock),
+    // Games added as missing get their folder filters now, as a scan would give them.
+    afterWrite: (systemId) => {
+      db.$client.transaction(() => {
+        refreshFolderFilters(db.$client, parts.folderFilters(), systemId);
+      })();
+    },
+    emit: parts.emit,
+    clock,
+    newToken: randomUUID,
+  });
+}

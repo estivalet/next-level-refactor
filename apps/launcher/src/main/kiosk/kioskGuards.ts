@@ -49,6 +49,8 @@ export const KIOSK_GUARDED: Partial<Record<IpcChannel, KioskHide>> = {
   'library.games.removeAllMissing': 'desktop',
   'library.games.reveal': 'desktop',
   'library.export': 'desktop',
+  'library.gamelistImport.pick': 'desktop',
+  'library.gamelistImport.apply': 'desktop',
   'collections.create': 'desktop',
   'collections.update': 'desktop',
   'collections.delete': 'desktop',

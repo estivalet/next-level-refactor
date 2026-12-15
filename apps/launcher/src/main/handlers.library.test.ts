@@ -20,7 +20,9 @@ import type { ImportService } from './import/ImportService.ts';
 import { MenuRepository } from './menus/MenuRepository.ts';
 import { FrontendService } from './frontend/FrontendService.ts';
 import { LaunchService } from './launch/LaunchService.ts';
+import { GamelistImportService } from './gamelist/GamelistImportService.ts';
 import { GameExportReader } from './library/GameExportReader.ts';
+import { GamelistImportRepository } from './library/GamelistImportRepository.ts';
 import { GameRepository } from './library/GameRepository.ts';
 import { LaunchRepository } from './library/LaunchRepository.ts';
 import { MediaRepository } from './library/MediaRepository.ts';
@@ -116,6 +118,19 @@ async function setup(withLibrary: boolean) {
       smartFilters,
       systemInfo: new SystemInfoRepository(temp.db, () => new Date(Date.UTC(2026, 9, 21))),
       systemPersonal: new SystemPersonalRepository(temp.db, () => new Date(Date.UTC(2026, 9, 21))),
+      gamelists: new GamelistImportService({
+        repo: new GamelistImportRepository(temp.db),
+        systemExists: (id) => CATALOG.some((entry) => entry.id === id),
+        pickFile: () => Promise.resolve(null),
+        readFile: () => Promise.reject(new Error('no files in this test')),
+        fileSize: () => Promise.resolve(0),
+        busy: () => false,
+        backup: () => Promise.reject(new Error('no backups in this test')),
+        afterWrite: () => undefined,
+        emit: () => undefined,
+        clock: () => new Date(Date.UTC(2026, 9, 21)),
+        newToken: () => 'token-1',
+      }),
       // These tests never reach the import channels.
       importer: {} as ImportService,
       scrape: {} as ScrapeService,
@@ -225,6 +240,31 @@ describe('library handlers', () => {
         scope: { kind: 'collection', collectionId: 99 },
       }),
     ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  });
+
+  it('FR-LIB-11, US-C15: library.gamelistImport.pick opens the dialog for a known system only', async () => {
+    const { router } = await setup(true);
+    // The test's Open dialog is cancelled.
+    expect(await router.handle('library.gamelistImport.pick', { systemId: 'nintendo-64' })).toEqual(
+      { ok: true, value: { status: 'cancelled' } },
+    );
+    expect(
+      await router.handle('library.gamelistImport.pick', { systemId: 'unknown' }),
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect(await router.handle('library.gamelistImport.pick', {})).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED' },
+    });
+  });
+
+  it('FR-LIB-11, US-C15: library.gamelistImport.apply without a preview is CONFLICT', async () => {
+    const { router } = await setup(true);
+    expect(
+      await router.handle('library.gamelistImport.apply', { token: 'x', mode: 'replace' }),
+    ).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(
+      await router.handle('library.gamelistImport.apply', { token: 'x', mode: 'wipe' }),
+    ).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
   });
 
   it('FR-LIB-3: scan channels fail with LIBRARY_UNAVAILABLE when the library could not open', async () => {

@@ -1,9 +1,8 @@
 import type { GameFlags, GameScope, MenuNode, MenuTree } from '@nextlevel/shared';
-import { ArrowLeft, FileDown, X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorCode } from '../settings/settingsApi.ts';
-import { ExportDialog } from './ExportDialog.tsx';
 import { ScopeSearch } from './ScopeSearch.tsx';
 import { GameDetails } from './GameDetails.tsx';
 import { GameList } from './GameList.tsx';
@@ -27,6 +26,7 @@ import { useGameFacets } from './facetsApi.ts';
 import { GameGrid } from './GameGrid.tsx';
 import { ScopeSidebar } from './ScopeSidebar.tsx';
 import { ViewToggle } from './ViewToggle.tsx';
+import { ScopeFileActions } from './ScopeFileActions.tsx';
 import { ScopeToolbar } from './ScopeToolbar.tsx';
 import { leavesTab, scopeFacts, scopeTitle } from './scopeFacts.ts';
 import { useCollectionDrag } from './useCollectionDrag.ts';
@@ -63,7 +63,6 @@ export function LibraryApp({
   const list = useRef<HTMLDivElement>(null);
   const [searchText, setSearchText] = useState('');
   const [searchPick, setSearchPick] = useState<number | null>(null);
-  const [exporting, setExporting] = useState(false);
   // System health replaces the home while open; a scope opened from it returns here (Back).
   const [showHealth, setShowHealth] = useState(false);
   const health = useSystemHealth(showHealth);
@@ -255,16 +254,12 @@ export function LibraryApp({
                       view.setNarrow({ ...view.narrow, text });
                     }}
                   />
-                  <button
-                    type="button"
-                    className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-white/5 hover:text-white"
-                    onClick={() => {
-                      setExporting(true);
-                    }}
-                  >
-                    <FileDown aria-hidden="true" className="h-3.5 w-3.5" />
-                    {t('library.export.open')}
-                  </button>
+                  <ScopeFileActions
+                    scope={scope}
+                    scopeName={scopeName}
+                    view={view}
+                    facets={facets.data}
+                  />
                   <ViewToggle view={scopeView} onView={setScopeView} />
                 </div>
                 {view.narrow.lacking !== undefined && (
@@ -360,27 +355,6 @@ export function LibraryApp({
           setSearchPick(game.gameId);
         }}
       />
-      {scope && exporting && (
-        <ExportDialog
-          scope={scope}
-          title={scopeName}
-          view={{
-            tab: view.tab,
-            ...(scope.kind === 'system' ? { sort: view.sort } : {}),
-            ...(view.narrow.filter === undefined ? {} : { filter: view.narrow.filter }),
-            ...(view.narrow.genre === undefined ? {} : { genre: view.narrow.genre }),
-            ...(view.narrow.essentials ? { essentials: true as const } : {}),
-            ...(view.searchText === '' ? {} : { text: view.searchText }),
-          }}
-          counts={{
-            every: facets.data ? facets.data.tabs.all + facets.data.tabs.hidden : null,
-            shown: view.games.total,
-          }}
-          onClose={() => {
-            setExporting(false);
-          }}
-        />
-      )}
       <PlayLayer play={play} />
     </div>
   );

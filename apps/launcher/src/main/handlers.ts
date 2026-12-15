@@ -20,6 +20,7 @@ import type { ArtIndexService } from './frontend/ArtIndexService.ts';
 import type { FrontendService } from './frontend/FrontendService.ts';
 import { createFrontendHandlers } from './frontendHandlers.ts';
 import { createLaunchHandlers } from './launchHandlers.ts';
+import type { GamelistImportService } from './gamelist/GamelistImportService.ts';
 import type { CollectionRepository } from './library/CollectionRepository.ts';
 import type { GameExportReader } from './library/GameExportReader.ts';
 import type { GameRepository } from './library/GameRepository.ts';
@@ -114,6 +115,8 @@ export interface MainDeps {
     systemInfo: SystemInfoRepository;
     systemPersonal: SystemPersonalRepository;
     importer: ImportService;
+    /** gamelist.xml import into one system (FR-LIB-11, US-C15). */
+    gamelists: Pick<GamelistImportService, 'pick' | 'apply'>;
     scrape: Pick<ScrapeService, 'search' | 'preview' | 'apply' | 'thumbnail'>;
     batch: Pick<
       BatchScrapeService,

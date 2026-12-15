@@ -19,6 +19,7 @@ import { SystemInfoRepository } from './library/SystemInfoRepository.ts';
 import { SystemPersonalRepository } from './library/SystemPersonalRepository.ts';
 import { MenuRepository } from './menus/MenuRepository.ts';
 import { ImportService } from './import/ImportService.ts';
+import { createGamelistImport } from './gamelist/createGamelistImport.ts';
 import { detectEmulators } from './launch/detect.ts';
 import { ImportRepository } from './library/ImportRepository.ts';
 import { listBackupIds } from './settings/backups.ts';
@@ -83,6 +84,8 @@ export interface LibraryHost {
   baseEnv: NodeJS.ProcessEnv;
   /** The NextLevel folder moved since last boot: media paths follow (D50). */
   moved: { from: string; to: string } | null;
+  /** Native Open dialog for a gamelist.xml (FR-LIB-11); null when cancelled. */
+  pickGamelist: () => Promise<string | null>;
   /** The Gemini API key from the OS secret store (FR-SCR-7); null when not set. */
   geminiKey?: () => Promise<string | null>;
   /** The library is open: the catalog (M9e) builds on its database and repositories. */
@@ -301,6 +304,15 @@ export function startLibrary(
     listFiles: (dir) => readdir(dir).catch(() => []),
     latestBackupId: async () => (await listBackupIds(settings.paths.backups))[0] ?? null,
   });
+  const gamelists = createGamelistImport({
+    db,
+    backupsDir: join(dataDir, 'backups'),
+    systemExists: (id) => systemById(id) !== undefined,
+    busy: () => scan.status().running || importer.running(),
+    folderFilters: () => currentSettings(settings).storage.folderFilters,
+    emit,
+    pickFile: host.pickGamelist,
+  });
   const scrape = new ScrapeService({
     client: scraperClient,
     games,
@@ -493,6 +505,7 @@ export function startLibrary(
     systemInfo,
     systemPersonal,
     importer,
+    gamelists,
     syncFolderFilters: () => {
       folderFilters(true);
     },

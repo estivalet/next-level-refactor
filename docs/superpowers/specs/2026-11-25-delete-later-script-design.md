@@ -40,9 +40,11 @@ launcher still never deletes, moves or renames files (FR-LIB-19 unchanged).
   files it references (`scan/playlists.ts`). A loose disc set (`discGroup`) adds its sibling
   discs, with the same rules as `scan/discs.ts`. A game folder (`gameFolderFile` systems)
   becomes one line for the folder.
-- **Managed (Catalog) location: skipped (my call).** Those files belong to installs, and Catalog
-  **Uninstall** removes them. The script lists them as comments ("installed from Catalog — use
-  Uninstall").
+- **Catalog installs: comments only.** Files listed in `catalog_installs` belong to installs,
+  and Catalog **Uninstall** removes them; the script lists them as comments ("installed from
+  Catalog, use Uninstall"). Other files in the Catalog folder are the owner's ROMs and get
+  delete lines like any other (owner correction 2026-11-26: the first version skipped the
+  whole managed location, which left those copies behind).
 - **Script shape:** header comment (exported date, scope, game/file counts, total size, "review
   before running"); one `Remove-ToRecycleBin` helper; then, per game, a comment line
   (`# Title · system`) followed by one line per file with a `# location name` comment. Paths are

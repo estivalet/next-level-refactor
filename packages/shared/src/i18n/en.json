@@ -1568,6 +1568,41 @@
       "saved_one": "Exported {{count}} game.",
       "saved_other": "Exported {{count}} games."
     },
+    "gamelistImport": {
+      "open": "Import gamelist…",
+      "title": "Import a gamelist into {{name}}",
+      "intro": "Pick an EmulationStation gamelist.xml whose paths are relative to the {{name}} folder. Only {{name}} changes, nothing is written until you press Import, and the library is backed up first.",
+      "choose": "Choose file…",
+      "file_one": "{{file}} · {{count}} game",
+      "file_other": "{{file}} · {{count}} games",
+      "mode": "Mode",
+      "merge": "Merge: fill in the details the file has, keep the others",
+      "replace": "Replace: make the details match the file, and remove missing games it doesn’t list",
+      "matched": "{{count}} found in {{name}}",
+      "changed": "{{count}} changed",
+      "added": "{{count}} added as missing",
+      "removed_one": "{{count}} missing game removed",
+      "removed_other": "{{count}} missing games removed",
+      "removeWarning_one": "Replace removes {{count}} missing game of {{name}} that the file doesn’t list.",
+      "removeWarning_other": "Replace removes {{count}} missing games of {{name}} that the file doesn’t list.",
+      "keeps": "Favorites, play history, ratings, collections and the fields you edited stay as they are. Present games are never removed and no file on disk is changed.",
+      "skipped_one": "{{count}} entry skipped",
+      "skipped_other": "{{count}} entries skipped",
+      "skippedMore": "…and {{count}} more",
+      "reason": {
+        "noPath": "no <path>",
+        "outsideFolder": "outside the system folder",
+        "repeated": "listed twice"
+      },
+      "invalid": {
+        "notGamelist": "This file is not an EmulationStation gamelist.xml.",
+        "tooLarge": "This file is too large to import (over 64 MB)."
+      },
+      "import": "Import",
+      "cancel": "Cancel",
+      "done": "Done",
+      "imported": "Imported into {{name}}: {{changed}} changed, {{added}} added, {{removed}} removed. Backup: {{backup}}"
+    },
     "geminiBatch": {
       "finished_one": "Gemini filled {{count}} game · saved {{applied}} · review {{review}} · not known {{notFound}} · failed {{failed}}",
       "finished_other": "Gemini filled {{count}} games · saved {{applied}} · review {{review}} · not known {{notFound}} · failed {{failed}}",
