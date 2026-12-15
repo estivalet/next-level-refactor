@@ -1568,6 +1568,41 @@
       "saved_one": "{{count}} jogo exportado.",
       "saved_other": "{{count}} jogos exportados."
     },
+    "gamelistImport": {
+      "open": "Importar gamelist…",
+      "title": "Importar uma gamelist em {{name}}",
+      "intro": "Escolha um gamelist.xml do EmulationStation com caminhos relativos à pasta de {{name}}. Só {{name}} muda, nada é gravado até você clicar em Importar, e a biblioteca é copiada antes.",
+      "choose": "Escolher arquivo…",
+      "file_one": "{{file}} · {{count}} jogo",
+      "file_other": "{{file}} · {{count}} jogos",
+      "mode": "Modo",
+      "merge": "Mesclar: preenche os detalhes que o arquivo tem e mantém os outros",
+      "replace": "Substituir: deixa os detalhes iguais aos do arquivo e remove os jogos ausentes que ele não lista",
+      "matched": "{{count}} encontrados em {{name}}",
+      "changed": "{{count}} alterados",
+      "added": "{{count}} adicionados como ausentes",
+      "removed_one": "{{count}} jogo ausente removido",
+      "removed_other": "{{count}} jogos ausentes removidos",
+      "removeWarning_one": "Substituir remove {{count}} jogo ausente de {{name}} que o arquivo não lista.",
+      "removeWarning_other": "Substituir remove {{count}} jogos ausentes de {{name}} que o arquivo não lista.",
+      "keeps": "Favoritos, histórico de jogo, notas, coleções e os campos que você editou ficam como estão. Jogos presentes nunca são removidos e nenhum arquivo no disco é alterado.",
+      "skipped_one": "{{count}} entrada ignorada",
+      "skipped_other": "{{count}} entradas ignoradas",
+      "skippedMore": "…e mais {{count}}",
+      "reason": {
+        "noPath": "sem <path>",
+        "outsideFolder": "fora da pasta do sistema",
+        "repeated": "listada duas vezes"
+      },
+      "invalid": {
+        "notGamelist": "Este arquivo não é um gamelist.xml do EmulationStation.",
+        "tooLarge": "Este arquivo é grande demais para importar (mais de 64 MB)."
+      },
+      "import": "Importar",
+      "cancel": "Cancelar",
+      "done": "Concluir",
+      "imported": "Importado em {{name}}: {{changed}} alterados, {{added}} adicionados, {{removed}} removidos. Cópia: {{backup}}"
+    },
     "geminiBatch": {
       "finished_one": "O Gemini preencheu {{count}} jogo · salvos {{applied}} · revisão {{review}} · sem resposta {{notFound}} · falhas {{failed}}",
       "finished_other": "O Gemini preencheu {{count}} jogos · salvos {{applied}} · revisão {{review}} · sem resposta {{notFound}} · falhas {{failed}}",

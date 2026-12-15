@@ -141,6 +141,19 @@ As a collector cleaning my ROM folders, I want the launcher to write a script th
 - Running it sends the files to the Recycle Bin; running it again reports them already gone; `-DryRun` only lists them.
 - A file on a drive without a Recycle Bin is skipped, not deleted; a file too big for the bin is only deleted for good if I answer Yes when Windows asks. A Catalog install is only a comment; a ROM I keep in the Catalog folder myself is deleted like the others.
 
+### US-C15 Refresh a system from a gamelist I made · FR-LIB-11
+*Owner request 2026-12-14, built 2026-12-15.* As a collector who builds a clean MAME romset with my own script, I want to import the `gamelist.xml` it writes into MAME, so each new MAME version's list replaces the old one without editing games by hand.
+- Given MAME has `pacman.zip` titled "pacman" and the file lists `./pacman.zip` named "Pac-Man" (1980, Namco), when I choose **Import gamelist…** on MAME, pick the file and **Merge**, then the dry run reads "1 changed" and, after I confirm, the game is "Pac-Man", 1980, Namco.
+- Given Pac-Man has a description and the file's entry has none, when I import with **Replace**, then the description is cleared; with **Merge** it stays.
+- Given I locked Pac-Man's title, when I import in either mode, then the title stays mine.
+- Given Pac-Man is a favorite with 12 plays, when I import a file that says `<favorite>false</favorite>` and `<playcount>0</playcount>`, then it is still a favorite with 12 plays.
+- Given the new MAME version dropped `oldset.zip`, I deleted its file and rescanned so it is missing, when I import the new list with **Replace**, then the dry run reads "1 removed" and the game leaves the library; with Merge it stays.
+- Given `homebrew.zip` is on disk in the MAME folder but not in the file, when I import with Replace, then it stays as it is.
+- Given the file lists `newset.zip` that isn't on disk yet, when I import, then it appears as missing, and after I copy the file and rescan, it is present with the imported details.
+- Given FinalBurn Neo also has a missing `oldset.zip`, when I import into MAME with Replace, then FinalBurn Neo's games are exactly as they were.
+- When I press Import, then a copy of the library is saved in the backups folder first, and the dialog names it.
+- When the dry run is showing and I press Cancel, then nothing in the library changes; no file on disk is ever changed except that backup.
+
 ### US-C8 See what a batch scrape is doing · FR-SCR-8
 As a collector, I want to see exactly what a batch scrape is doing, also one that carried on from an earlier session.
 - While a batch runs or is paused, the strip in the Library header names what it scrapes ("Scraping Nintendo Switch 24/753 · …", "2 systems", "selected games").

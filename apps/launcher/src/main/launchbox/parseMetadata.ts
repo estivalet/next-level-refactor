@@ -35,7 +35,8 @@ const KEEP = '<GameAlternateName>'.length;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
-function decode(value: string): string {
+/** XML entities (named, decimal and hex) decoded; a malformed one is kept as written. */
+export function decodeXmlEntities(value: string): string {
   return value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, entity: string) => {
     if (!entity.startsWith('#')) return ENTITIES[entity.toLowerCase()] ?? whole;
     const code = /^#x/i.test(entity)
@@ -51,7 +52,7 @@ function decode(value: string): string {
 function fields(block: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const [, tag = '', value = ''] of block.matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)) {
-    found.set(tag, decode(value).trim());
+    found.set(tag, decodeXmlEntities(value).trim());
   }
   return found;
 }

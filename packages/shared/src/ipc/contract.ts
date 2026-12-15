@@ -16,6 +16,12 @@ import {
 import { CleanupScriptRequestSchema, CleanupScriptResultSchema } from '../library/cleanupScript.ts';
 import { GameExportRequestSchema, GameExportResultSchema } from '../library/export.ts';
 import {
+  GamelistImportApplySchema,
+  GamelistImportPickSchema,
+  GamelistImportPreviewSchema,
+  GamelistImportResultSchema,
+} from '../library/gamelistImport.ts';
+import {
   GameDetailsSchema,
   GameFacetsQuerySchema,
   GameFacetsSchema,
@@ -220,6 +226,16 @@ export const ipcContract = {
   'library.exportCleanupScript': {
     input: CleanupScriptRequestSchema,
     output: CleanupScriptResultSchema,
+  },
+  /** FR-LIB-11, US-C15: picks a gamelist.xml for one system and plans it; writes nothing. */
+  'library.gamelistImport.pick': {
+    input: GamelistImportPickSchema,
+    output: GamelistImportPreviewSchema,
+  },
+  /** FR-LIB-11, US-C15: writes the picked plan into its system only, after a backup. */
+  'library.gamelistImport.apply': {
+    input: GamelistImportApplySchema,
+    output: GamelistImportResultSchema,
   },
   'library.games.launchOverride': {
     input: z.strictObject({ gameId }),

@@ -14,6 +14,12 @@ M10-1 — polish before 1.0.
   the same file name without tags such as `(Japan)` or `[T-En by …]`); **Delete later** marks a
   game (details panel or right-click) and lists the marks in its own tab. The launcher never
   deletes files: delete them in Explorer, and the next scan moves them to Missing.
+- **Import gamelist** (FR-LIB-11, US-C15): a system's header has **Import gamelist…**, which
+  reads an EmulationStation `gamelist.xml` into that system only. A preview shows what **Merge**
+  (fill in the details the file has) or **Replace** (make the details match the file, and remove
+  the missing games it doesn't list) would do before anything is written. Favorites, play
+  history, collections and the fields you edited are kept, present games are never removed, and
+  the library is backed up to the backups folder before each import (the last 3 are kept).
 - **Cleanup script** (FR-LIB-20, US-C14): the Delete later tab exports a PowerShell script that
   sends the marked games' files to the Recycle Bin, in every storage location (with a `.cue`'s
   or `.m3u`'s files and the other discs of a set), for you to review and run. Files on drives

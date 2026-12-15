@@ -224,7 +224,7 @@ Scope view (D62)
     (NextLevelOS)"); counts use the app's language; an export of the list keeps it. The header
     has the scope's name, a **Search <scope>…** box (FR-LIB-10, D66: narrows this list like global
     search, with the tab and narrowing; "n of total games" while searching; cleared when another
-    scope opens; Export… keeps it), **Export…** and a grid/list toggle remembered per scope (grid by
+    scope opens; Export… keeps it), on a system **Import gamelist…** (FR-LIB-11, US-C15), **Export…** and a grid/list toggle remembered per scope (grid by
     default, collections included); in a manual-order collection rows drag only in the list,
     and Move up / Move down work in both.
   - **Export… (FR-LIB-11):** a dialog with the format (Spreadsheet (CSV), JSON, EmulationStation
@@ -235,6 +235,20 @@ Scope view (D62)
     system, date added, filters) are greyed out. Format and fields are remembered on this
     machine. **Export…** opens the Save dialog (suggested `<scope name>.csv` / `.json`, or
     `gamelist.xml`); the dialog then says "Exported N games." and offers Done.
+  - **Import gamelist… (FR-LIB-11, US-C15; systems only):** a dialog titled "Import a gamelist
+    into <system>" says only that system changes, nothing is written until Import, and the library
+    is backed up first. **Choose file…** opens the Open dialog (`.xml`); a file that is not a
+    gamelist (or is over 64 MB) is named as such and Import stays off. Otherwise it shows
+    "<file> · N games", the **Mode** (**Merge**, the default: fill in the details the file has,
+    keep the others; **Replace**: make the details match the file and remove the missing games it
+    doesn't list), and for the chosen mode: found in <system>, changed, added as missing and,
+    when any, missing games removed, with an amber warning "Replace removes N missing games of
+    <system> that the file doesn't list." Skipped entries are listed (up to 50, "…and N more")
+    with the reason (no `<path>`, outside the system folder, listed twice). A note says
+    favorites, play history, ratings, collections and edited fields stay, present games are
+    never removed and no file on disk changes. **Import** writes and the dialog says "Imported
+    into <system>: N changed, N added, N removed. Backup: <file>" and offers Done; Busy or a
+    file changed since it was chosen show the error and Choose file… picks again.
   - **Smart filters (M5c, FR-LIB-9, D10):** opening one lists its games (the tabs work) under a toolbar with **Edit…** and **Delete** (asks; "Used in N menus" when menus show
     it, they lose that entry). New/Edit dialog: name, systems (none ticked = all; enabled systems
     listed), favorites only, filter tags (any of, comma separated), genre contains, year from/to,

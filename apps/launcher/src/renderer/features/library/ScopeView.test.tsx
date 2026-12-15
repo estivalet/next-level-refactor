@@ -238,6 +238,28 @@ describe('the scope view (D62)', () => {
     );
   });
 
+  it('FR-LIB-11, US-C15: a system has Import gamelist…, which opens the import for that system', async () => {
+    const { user, bridge } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Import gamelist…' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Import a gamelist into Nintendo 64',
+    });
+    expect(within(dialog).getByRole('button', { name: 'Import' })).toBeDisabled();
+    expect(bridge.calls.some((call) => call.channel.startsWith('library.gamelistImport'))).toBe(
+      false,
+    );
+  });
+
+  it('FR-LIB-11: a collection has no Import gamelist…', async () => {
+    installFakeBridge({
+      ...libraryResponses(GAMES, SYSTEMS),
+      'collections.list': () => ok([{ id: 1, name: 'Picks', sort: 'manual', games: 5 }]),
+    });
+    renderInShell(<LibraryApp initialScope={{ kind: 'collection', collectionId: 1 }} />);
+    expect(await screen.findByRole('button', { name: 'Export…' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Import gamelist…' })).not.toBeInTheDocument();
+  });
+
   it('Final: a scope opened from the home lays the grid out in columns', async () => {
     installFakeBridge(libraryResponses(GAMES, SYSTEMS));
     const user = userEvent.setup();

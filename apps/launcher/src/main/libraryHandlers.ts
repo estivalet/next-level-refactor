@@ -123,6 +123,8 @@ export function createLibraryHandlers(deps: MainDeps): Pick<IpcHandlers, Library
         request,
       );
     },
+    'library.gamelistImport.pick': (request) => library().gamelists.pick(request),
+    'library.gamelistImport.apply': (request) => library().gamelists.apply(request),
     'collections.list': () => library().collections.list(),
     // The generated menu lists every collection (FR-MENU-3).
     'collections.create': ({ name }) => menuChanged(library().collections.create(name)),
