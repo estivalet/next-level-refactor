@@ -240,15 +240,18 @@ Scope view (D62)
     written until Import, and the library is backed up first. **Choose file…** opens the Open dialog (`.xml`); a file that is not a
     gamelist (or is over 64 MB) is named as such and Import stays off. While the system is
     scanned it says "Checking the files of <system>…". Otherwise it shows
-    "<file> · N games", the **Mode** (**Merge**, the default: fill in the details the file has,
-    keep the others; **Replace**: make the details match the file; games it doesn't list are
-    hidden, or removed when missing), and for the chosen mode: found in <system>, changed, added
-    as missing and, when any, missing games removed, games hidden (not in the file) and hidden
-    games shown again, then "<system> will show N games". With Replace a checkbox **Games come
-    only from this gamelist** (off) also turns on the system's setting of that name. With removals, an amber warning "Replace removes N missing games of
+    "<file> · N games", **Details** (**Merge**, the default: set the details the file has, keep
+    the others, scraped ones too; **Replace**: make the details match the file, clearing the ones
+    it doesn't have) and **Games**: **Show only the games in this file** (ticked when the system
+    already takes its games only from gamelists; the others are hidden, or removed when missing).
+    Under it, **Games come only from this gamelist** (off) also turns on the system's setting of
+    that name, or a line says the system already does. For the choices: found in <system>,
+    changed, added as missing and, when any, missing games removed, games hidden (not in the file)
+    and hidden games shown again, then "<system> will show N games". With removals, an amber
+    warning "This removes N missing games of
     <system> that the file doesn't list." Skipped entries are listed (up to 50, "…and N more")
     with the reason (no `<path>`, outside the system folder, listed twice). A note says
-    favorites, play history, ratings, collections and edited fields stay, games the user hid
+    favorites, play history, ratings, collections, scraped art and edited fields stay, games the user hid
     stay hidden and no file on disk changes. **Import** writes, scans the system again, and the
     dialog says "Imported into <system>: N changed, N added, N removed, N hidden. <system> shows N
     games. Backup: <file>" and offers Done; Busy or a

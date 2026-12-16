@@ -315,6 +315,7 @@ export function startLibrary(
     scan,
     settings,
     log,
+    isGamelistOnly: (id) => currentSettings(settings).systems[id]?.gamelistOnly === true,
   });
   const scrape = new ScrapeService({
     client: scraperClient,

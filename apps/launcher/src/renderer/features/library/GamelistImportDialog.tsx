@@ -18,31 +18,40 @@ const OPTION = 'flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-300'
 
 /**
  * Import an EmulationStation gamelist.xml into one system (FR-LIB-11, US-C15): choose the file,
- * main checks the system's files, then see what Merge or Replace would do and Import. Main keeps
- * the file; nothing is written until Import, and main backs up the library first. Replace can also
- * make the gamelist the system's only source of games.
+ * main checks the system's files, then choose how details are written (Merge or Replace) and
+ * whether the system shows only the games the file lists, see what that does, and Import. Main
+ * keeps the file; nothing is written until Import, and main backs up the library first. Showing
+ * only the listed games can also make the gamelist the system's only source of games.
  */
 export function GamelistImportDialog({ systemId, systemName, onClose }: GamelistImportDialogProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<GamelistImportMode>('merge');
+  // null: as the system's setting says (only the listed games when it takes them only from gamelists).
+  const [onlyChoice, setOnlyChoice] = useState<boolean | null>(null);
   const [gamelistOnly, setGamelistOnly] = useState(false);
   const picking = useMutation({
     mutationFn: async () =>
       unwrap(await getBridge().invoke('library.gamelistImport.pick', { systemId })),
   });
+  const preview = picking.data?.status === 'ready' ? picking.data : null;
+  const onlyListed = onlyChoice ?? preview?.gamelistOnly ?? false;
   const applying = useMutation({
     mutationFn: async (token: string) =>
       unwrap(
         await getBridge().invoke('library.gamelistImport.apply', {
           token,
-          mode,
-          // Replace only: the checkbox is not offered with Merge.
-          ...(mode === 'replace' && gamelistOnly ? { gamelistOnly: true } : {}),
+          details: mode,
+          onlyListed,
+          // Offered with only the listed games, when the system's setting is still off.
+          ...(onlyListed && gamelistOnly && preview?.gamelistOnly === false
+            ? { gamelistOnly: true }
+            : {}),
         }),
       ),
   });
-  const preview = picking.data?.status === 'ready' ? picking.data : null;
-  const counts: GamelistImportCounts | null = preview ? preview[mode] : null;
+  const counts: GamelistImportCounts | null = preview
+    ? preview.counts[mode][onlyListed ? 'onlyListed' : 'all']
+    : null;
   const done = applying.data ?? null;
   const error = picking.error ?? applying.error;
 
@@ -79,6 +88,8 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
             disabled={picking.isPending || applying.isPending}
             onClick={() => {
               applying.reset();
+              setOnlyChoice(null);
+              setGamelistOnly(false);
               picking.mutate();
             }}
           >
@@ -101,7 +112,7 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
               {t('library.gamelistImport.file', { file: preview.file, count: preview.entries })}
             </p>
             <fieldset>
-              <legend className={LEGEND}>{t('library.gamelistImport.mode')}</legend>
+              <legend className={LEGEND}>{t('library.gamelistImport.details')}</legend>
               {(['merge', 'replace'] as const).map((option) => (
                 <label key={option} className={OPTION}>
                   <input
@@ -115,6 +126,36 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
                   <span>{t(`library.gamelistImport.${option}`)}</span>
                 </label>
               ))}
+            </fieldset>
+            <fieldset>
+              <legend className={LEGEND}>{t('library.gamelistImport.games')}</legend>
+              <label className={OPTION}>
+                <input
+                  type="checkbox"
+                  checked={onlyListed}
+                  onChange={(event) => {
+                    setOnlyChoice(event.target.checked);
+                  }}
+                />
+                <span>{t('library.gamelistImport.onlyListed')}</span>
+              </label>
+              {onlyListed &&
+                (preview.gamelistOnly ? (
+                  <p className="px-1 text-[11px] text-slate-400">
+                    {t('library.gamelistImport.gamelistOnlyOn', { name: systemName })}
+                  </p>
+                ) : (
+                  <label className={`${OPTION} ml-5`}>
+                    <input
+                      type="checkbox"
+                      checked={gamelistOnly}
+                      onChange={(event) => {
+                        setGamelistOnly(event.target.checked);
+                      }}
+                    />
+                    <span>{t('library.gamelistImport.gamelistOnly', { name: systemName })}</span>
+                  </label>
+                ))}
             </fieldset>
             <ul className="space-y-0.5">
               <li>
@@ -142,18 +183,6 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
                   name: systemName,
                 })}
               </p>
-            )}
-            {mode === 'replace' && (
-              <label className={OPTION}>
-                <input
-                  type="checkbox"
-                  checked={gamelistOnly}
-                  onChange={(event) => {
-                    setGamelistOnly(event.target.checked);
-                  }}
-                />
-                <span>{t('library.gamelistImport.gamelistOnly', { name: systemName })}</span>
-              </label>
             )}
             {preview.skippedTotal > 0 && (
               <div>

@@ -47,7 +47,7 @@ describe('gamelist import performance', () => {
     const entries = parseGamelist(text) ?? [];
     const plan = repo.write(
       'mame',
-      (games) => planGamelistImport(entries, games, 'replace'),
+      (games) => planGamelistImport(entries, games, { details: 'replace', onlyListed: true }),
       new Date(Date.UTC(2026, 11, 15)),
     );
     const elapsed = performance.now() - started;

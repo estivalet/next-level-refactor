@@ -67,7 +67,11 @@ describe('GamelistImportRepository', () => {
       '<game><path>./pacman.zip</path><name>Pac-Man</name><releasedate>1980</releasedate></game>' +
         '<game><path>./newset.zip</path><name>New Set</name></game>',
     );
-    const plan = repo.write('mame', (games) => planGamelistImport(entries, games, 'replace'), NOW);
+    const plan = repo.write(
+      'mame',
+      (games) => planGamelistImport(entries, games, { details: 'replace', onlyListed: true }),
+      NOW,
+    );
 
     expect(plan.counts).toMatchObject({ matched: 1, changed: 1, added: 1, removed: 1, hidden: 1 });
     expect(row(ids.pacman)).toMatchObject({
@@ -97,7 +101,11 @@ describe('GamelistImportRepository', () => {
     seed();
     const repo = new GamelistImportRepository(library.db);
     const entries = xml('<game><path>./sub/Ms. Pac-Man (USA).zip</path></game>');
-    repo.write('mame', (games) => planGamelistImport(entries, games, 'merge'), NOW);
+    repo.write(
+      'mame',
+      (games) => planGamelistImport(entries, games, { details: 'merge', onlyListed: false }),
+      NOW,
+    );
     const title = client()
       .prepare(
         "select m.title from games g join game_metadata m on m.game_id = g.id where g.rel_path = 'sub/Ms. Pac-Man (USA).zip'",
@@ -112,7 +120,11 @@ describe('GamelistImportRepository', () => {
     client().prepare('update games set collection_only = 1 where id = ?').run(pacman);
     const repo = new GamelistImportRepository(library.db);
     const entries = xml('<game><path>./pacman.zip</path></game>');
-    repo.write('mame', (games) => planGamelistImport(entries, games, 'merge'), NOW);
+    repo.write(
+      'mame',
+      (games) => planGamelistImport(entries, games, { details: 'merge', onlyListed: false }),
+      NOW,
+    );
     expect(row(pacman)).toMatchObject({ collectionOnly: 0 });
   });
 
@@ -189,7 +201,11 @@ describe('GamelistImportRepository', () => {
       { title: 'mine', relPath: 'mine.zip', hidden: true },
     ]);
     const replace = (games: string) =>
-      repo.write('mame', (rows) => planGamelistImport(xml(games), rows, 'replace'), NOW);
+      repo.write(
+        'mame',
+        (rows) => planGamelistImport(xml(games), rows, { details: 'replace', onlyListed: true }),
+        NOW,
+      );
 
     replace('<game><path>./pacman.zip</path></game>');
     expect(row(ids.homebrew)).toMatchObject({ hidden: 1 });

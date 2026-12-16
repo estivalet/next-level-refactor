@@ -5,6 +5,10 @@ import { z } from 'zod';
  * plans it (writes nothing); apply writes the plan the token names, in one transaction, after a
  * backup of `library.db`.
  */
+/**
+ * How the file's details are written: Merge sets the fields the file has and keeps the others
+ * (scraped ones too); Replace makes them match the file, clearing the ones it leaves empty.
+ */
 export const GAMELIST_IMPORT_MODES = ['merge', 'replace'] as const;
 export type GamelistImportMode = (typeof GAMELIST_IMPORT_MODES)[number];
 
@@ -22,7 +26,16 @@ export const GamelistImportPickSchema = z.strictObject({
 const count = z.number().int().min(0);
 
 /**
- * What a mode does to the system: listed games found, changed, added as missing, removed;
+ * The import's two choices: how details are written, and whether the system then shows only the
+ * games the file lists (the others hidden, or removed when missing).
+ */
+export const GamelistImportChoiceSchema = z.strictObject({
+  details: z.enum(GAMELIST_IMPORT_MODES),
+  onlyListed: z.boolean(),
+});
+
+/**
+ * What a choice does to the system: listed games found, changed, added as missing, removed;
  * games hidden because the file doesn't list them, games an earlier import hid that are listed
  * again; and how many games the system shows afterwards (hidden and collection-only ones aside).
  */
@@ -47,8 +60,16 @@ export const GamelistImportPreviewSchema = z.discriminatedUnion('status', [
     file: z.string(),
     /** `<game>` entries in the file. */
     entries: count,
-    merge: GamelistImportCountsSchema,
-    replace: GamelistImportCountsSchema,
+    /** Counts for each Details choice, showing all games or only the listed ones. */
+    counts: z.object({
+      merge: z.object({ all: GamelistImportCountsSchema, onlyListed: GamelistImportCountsSchema }),
+      replace: z.object({
+        all: GamelistImportCountsSchema,
+        onlyListed: GamelistImportCountsSchema,
+      }),
+    }),
+    /** The system's "games come only from an imported gamelist" setting is on. */
+    gamelistOnly: z.boolean(),
     skipped: z
       .array(z.object({ path: z.string(), reason: z.enum(GAMELIST_SKIP_REASONS) }))
       .max(GAMELIST_SKIPPED_SHOWN),
@@ -56,11 +77,16 @@ export const GamelistImportPreviewSchema = z.discriminatedUnion('status', [
   }),
 ]);
 
-export const GamelistImportApplySchema = z.strictObject({
+export const GamelistImportApplySchema = GamelistImportChoiceSchema.extend({
   token: z.string().min(1).max(200),
-  mode: z.enum(GAMELIST_IMPORT_MODES),
-  /** Also turn on the system's "games come only from an imported gamelist" setting. */
+  /**
+   * Also turn on the system's "games come only from an imported gamelist" setting; only with
+   * `onlyListed`, since scans adding nothing fits a system that shows only listed games.
+   */
   gamelistOnly: z.boolean().optional(),
+}).refine((apply) => apply.gamelistOnly !== true || apply.onlyListed, {
+  path: ['gamelistOnly'],
+  message: 'gamelistOnly needs onlyListed',
 });
 
 export const GamelistImportResultSchema = GamelistImportCountsSchema.extend({
@@ -68,6 +94,7 @@ export const GamelistImportResultSchema = GamelistImportCountsSchema.extend({
   backup: z.string(),
 });
 
+export type GamelistImportChoice = z.output<typeof GamelistImportChoiceSchema>;
 export type GamelistImportPick = z.output<typeof GamelistImportPickSchema>;
 export type GamelistImportCounts = z.output<typeof GamelistImportCountsSchema>;
 export type GamelistImportPreview = z.output<typeof GamelistImportPreviewSchema>;
