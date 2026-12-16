@@ -21,6 +21,8 @@ interface GameRow {
   relPath: string;
   missing: number;
   collectionOnly: number;
+  hidden: number;
+  importHidden: number;
   lockedFields: string;
   title: string;
   description: string | null;
@@ -50,20 +52,36 @@ export class GamelistImportRepository {
     const rows = this.client
       .prepare(
         `select g.id, g.rel_path as relPath, g.missing, g.collection_only as collectionOnly,
+           coalesce(u.hidden, 0) as hidden, (h.game_id is not null) as importHidden,
            m.locked_fields as lockedFields, m.title, m.description, m.year, m.developer,
            m.publisher, m.genre, m.players, m.region, m.rating
          from games g join game_metadata m on m.game_id = g.id
+           left join game_user_state u on u.game_id = g.id
+           left join gamelist_hidden h on h.game_id = g.id
          where g.system_id = ? order by g.id`,
       )
       .all(systemId) as GameRow[];
-    return rows.map(({ id, relPath, missing, collectionOnly, lockedFields, ...details }) => ({
-      id,
-      relPath,
-      missing: missing === 1,
-      collectionOnly: collectionOnly === 1,
-      locked: JSON.parse(lockedFields) as string[],
-      details,
-    }));
+    return rows.map(
+      ({
+        id,
+        relPath,
+        missing,
+        collectionOnly,
+        hidden,
+        importHidden,
+        lockedFields,
+        ...details
+      }) => ({
+        id,
+        relPath,
+        missing: missing === 1,
+        collectionOnly: collectionOnly === 1,
+        hidden: hidden === 1,
+        importHidden: importHidden === 1,
+        locked: JSON.parse(lockedFields) as string[],
+        details,
+      }),
+    );
   }
 
   /**
@@ -90,6 +108,20 @@ export class GamelistImportRepository {
       `delete from games where system_id = ? and missing = 1 and collection_only = 0
          and id in (select value from json_each(?))`,
     );
+    // Only the system's own games, whatever the plan names.
+    const ofSystem = 'and (select system_id from games where id = @id) = @systemId';
+    const hide = c.prepare(
+      `insert into game_user_state (game_id, hidden) select @id, 1 where 1 = 1 ${ofSystem}
+       on conflict (game_id) do update set hidden = 1`,
+    );
+    const rememberHidden = c.prepare(
+      `insert or ignore into gamelist_hidden (game_id) select @id where 1 = 1 ${ofSystem}`,
+    );
+    const show = c.prepare(
+      `update game_user_state set hidden = 0
+       where game_id = @id and game_id in (select game_id from gamelist_hidden) ${ofSystem}`,
+    );
+    const forgetHidden = c.prepare(`delete from gamelist_hidden where game_id = @id ${ofSystem}`);
     return c.transaction(() => {
       const written = plan(this.systemGames(systemId));
       for (const update of written.updates) {
@@ -130,6 +162,14 @@ export class GamelistImportRepository {
         });
       }
       if (written.removals.length > 0) remove.run(systemId, JSON.stringify(written.removals));
+      for (const id of written.hides) {
+        hide.run({ id, systemId });
+        rememberHidden.run({ id, systemId });
+      }
+      for (const id of written.shows) {
+        show.run({ id, systemId });
+        forgetHidden.run({ id, systemId });
+      }
       return written;
     })();
   }

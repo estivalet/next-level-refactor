@@ -147,8 +147,9 @@ export class ScanService {
           );
         }
         const diff = diffSystem(this.deps.repo.listSystemGames(job.systemId), walked.files);
-        // The import's scan keeps the library to what the gamelists name (FR-IMP-1).
-        if (!running.addNew) {
+        // The import's scan keeps the library to what the gamelists name (FR-IMP-1), and so does
+        // every scan of a system whose games come only from a gamelist (FR-LIB-11, US-C15).
+        if (!running.addNew || settings.systems[job.systemId]?.gamelistOnly === true) {
           diff.added = [];
           diff.listed = [];
         }

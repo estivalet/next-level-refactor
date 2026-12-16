@@ -312,6 +312,9 @@ export function startLibrary(
     folderFilters: () => currentSettings(settings).storage.folderFilters,
     emit,
     pickFile: host.pickGamelist,
+    scan,
+    settings,
+    log,
   });
   const scrape = new ScrapeService({
     client: scraperClient,

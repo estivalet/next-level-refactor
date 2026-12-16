@@ -1,6 +1,9 @@
 import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseGamelist } from '../gamelist/parseGamelist.ts';
+import { planGamelistImport } from '../gamelist/planGamelistImport.ts';
+import { GamelistImportRepository } from '../library/GamelistImportRepository.ts';
 import { MediaRepository } from '../library/MediaRepository.ts';
 import { setupScan, type ScanSetupOptions } from './serviceTesting.ts';
 import { ScanCancelled, inProcessWalker, type Walker } from './walker.ts';
@@ -40,6 +43,70 @@ describe('ScanService', () => {
     ]);
     expect(library.repo.listSystemGames('nintendo-64')).toEqual([
       expect.objectContaining({ relPath: 'Demo One.z64', missing: false }),
+    ]);
+  });
+
+  it('FR-LIB-11, US-C15: a system whose games come only from a gamelist gets no new games from a scan', async () => {
+    const { write, scan, library } = await setup({
+      systems: {
+        'nintendo-64': { enabled: true, gamelistOnly: true },
+        'sega-genesis': { enabled: true },
+      },
+    });
+    await write('Nintendo 64/Demo One.z64');
+    await write('Nintendo 64/bios.z64');
+    await write('Sega Genesis/Other.md');
+    library.db.$client
+      .prepare(
+        `insert into games (system_id, rel_path, size, mtime, missing, added_at)
+         values ('nintendo-64', 'Demo One.z64', 0, 0, 1, '2026-10-21T00:00:00.000Z')`,
+      )
+      .run();
+    // An ordinary scan of everything.
+    await scan.start();
+    await scan.whenIdle();
+    expect(library.repo.listSystemGames('nintendo-64')).toEqual([
+      expect.objectContaining({ relPath: 'Demo One.z64', missing: false }),
+    ]);
+    // Other systems still get their new games.
+    expect(library.repo.listSystemGames('sega-genesis')).toEqual([
+      expect.objectContaining({ relPath: 'Other.md' }),
+    ]);
+  });
+
+  it('FR-LIB-11, US-C15: a rescan keeps the games a gamelist Replace hid hidden', async () => {
+    const { write, scan, library } = await setup();
+    await write('Nintendo 64/Demo One.z64');
+    await write('Nintendo 64/bios.z64');
+    await scan.start();
+    await scan.whenIdle();
+    const entries = parseGamelist(
+      '<gameList><game><path>./Demo One.z64</path><name>Demo One</name></game></gameList>',
+    );
+    new GamelistImportRepository(library.db).write(
+      'nintendo-64',
+      (games) => planGamelistImport(entries ?? [], games, 'replace'),
+      new Date(Date.UTC(2026, 11, 16)),
+    );
+    const hidden = () =>
+      library.db.$client
+        .prepare(
+          `select g.rel_path as relPath, coalesce(u.hidden, 0) as hidden from games g
+           left join game_user_state u on u.game_id = g.id order by hidden`,
+        )
+        .all();
+    expect(hidden()).toEqual([
+      { relPath: 'Demo One.z64', hidden: 0 },
+      { relPath: 'bios.z64', hidden: 1 },
+    ]);
+
+    // An ordinary scan (new games allowed) finds both files again.
+    await scan.start();
+    await scan.whenIdle();
+    expect(scan.status().last?.outcome).toBe('completed');
+    expect(hidden()).toEqual([
+      { relPath: 'Demo One.z64', hidden: 0 },
+      { relPath: 'bios.z64', hidden: 1 },
     ]);
   });
 

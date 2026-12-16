@@ -236,18 +236,22 @@ Scope view (D62)
     machine. **Export…** opens the Save dialog (suggested `<scope name>.csv` / `.json`, or
     `gamelist.xml`); the dialog then says "Exported N games." and offers Done.
   - **Import gamelist… (FR-LIB-11, US-C15; systems only):** a dialog titled "Import a gamelist
-    into <system>" says only that system changes, nothing is written until Import, and the library
-    is backed up first. **Choose file…** opens the Open dialog (`.xml`); a file that is not a
-    gamelist (or is over 64 MB) is named as such and Import stays off. Otherwise it shows
+    into <system>" says only that system changes, its files are checked first, nothing is
+    written until Import, and the library is backed up first. **Choose file…** opens the Open dialog (`.xml`); a file that is not a
+    gamelist (or is over 64 MB) is named as such and Import stays off. While the system is
+    scanned it says "Checking the files of <system>…". Otherwise it shows
     "<file> · N games", the **Mode** (**Merge**, the default: fill in the details the file has,
-    keep the others; **Replace**: make the details match the file and remove the missing games it
-    doesn't list), and for the chosen mode: found in <system>, changed, added as missing and,
-    when any, missing games removed, with an amber warning "Replace removes N missing games of
+    keep the others; **Replace**: make the details match the file; games it doesn't list are
+    hidden, or removed when missing), and for the chosen mode: found in <system>, changed, added
+    as missing and, when any, missing games removed, games hidden (not in the file) and hidden
+    games shown again, then "<system> will show N games". With Replace a checkbox **Games come
+    only from this gamelist** (off) also turns on the system's setting of that name. With removals, an amber warning "Replace removes N missing games of
     <system> that the file doesn't list." Skipped entries are listed (up to 50, "…and N more")
     with the reason (no `<path>`, outside the system folder, listed twice). A note says
-    favorites, play history, ratings, collections and edited fields stay, present games are
-    never removed and no file on disk changes. **Import** writes and the dialog says "Imported
-    into <system>: N changed, N added, N removed. Backup: <file>" and offers Done; Busy or a
+    favorites, play history, ratings, collections and edited fields stay, games the user hid
+    stay hidden and no file on disk changes. **Import** writes, scans the system again, and the
+    dialog says "Imported into <system>: N changed, N added, N removed, N hidden. <system> shows N
+    games. Backup: <file>" and offers Done; Busy or a
     file changed since it was chosen show the error and Choose file… picks again.
   - **Smart filters (M5c, FR-LIB-9, D10):** opening one lists its games (the tabs work) under a toolbar with **Edit…** and **Delete** (asks; "Used in N menus" when menus show
     it, they lose that entry). New/Edit dialog: name, systems (none ticked = all; enabled systems
@@ -504,6 +508,11 @@ Left navigation of sections (see IA §1), right form pane.
   ScreenScraper id, LaunchBox platform and emulator profile (with a hint to add one in Emulators
   when none covers it), and **Delete system** asks inline before removing it. All through the
   Save bar.
+- **Systems → system editor → Games come only from an imported gamelist** (FR-LIB-11, US-C15,
+  2026-12-15), above Ignore when scanning in shipped and custom systems' editors: a checkbox
+  (off) with a help line that scans still find present and missing games but add none, for
+  example to keep an arcade set's BIOS and device files out. Import gamelist… with Replace can
+  turn it on. Through the Save bar; off removes the option.
 - **Systems → system editor → Ignore when scanning** (FR-LIB-15, US-D8, 2026-11-19), in shipped
   and custom systems' editors, above Scan: a help line, the list (each entry marked Name or
   Folder, with **Remove <entry>**; "Nothing is ignored." when empty, the default for every

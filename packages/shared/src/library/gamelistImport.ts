@@ -21,12 +21,19 @@ export const GamelistImportPickSchema = z.strictObject({
 
 const count = z.number().int().min(0);
 
-/** What a mode does to the system: listed games found, changed, added as missing, removed. */
+/**
+ * What a mode does to the system: listed games found, changed, added as missing, removed;
+ * games hidden because the file doesn't list them, games an earlier import hid that are listed
+ * again; and how many games the system shows afterwards (hidden and collection-only ones aside).
+ */
 export const GamelistImportCountsSchema = z.object({
   matched: count,
   changed: count,
   added: count,
   removed: count,
+  hidden: count,
+  shown: count,
+  total: count,
 });
 
 export const GamelistImportPreviewSchema = z.discriminatedUnion('status', [
@@ -52,6 +59,8 @@ export const GamelistImportPreviewSchema = z.discriminatedUnion('status', [
 export const GamelistImportApplySchema = z.strictObject({
   token: z.string().min(1).max(200),
   mode: z.enum(GAMELIST_IMPORT_MODES),
+  /** Also turn on the system's "games come only from an imported gamelist" setting. */
+  gamelistOnly: z.boolean().optional(),
 });
 
 export const GamelistImportResultSchema = GamelistImportCountsSchema.extend({

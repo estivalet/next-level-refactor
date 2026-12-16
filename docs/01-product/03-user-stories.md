@@ -147,8 +147,11 @@ As a collector cleaning my ROM folders, I want the launcher to write a script th
 - Given Pac-Man has a description and the file's entry has none, when I import with **Replace**, then the description is cleared; with **Merge** it stays.
 - Given I locked Pac-Man's title, when I import in either mode, then the title stays mine.
 - Given Pac-Man is a favorite with 12 plays, when I import a file that says `<favorite>false</favorite>` and `<playcount>0</playcount>`, then it is still a favorite with 12 plays.
-- Given the new MAME version dropped `oldset.zip`, I deleted its file and rescanned so it is missing, when I import the new list with **Replace**, then the dry run reads "1 removed" and the game leaves the library; with Merge it stays.
-- Given `homebrew.zip` is on disk in the MAME folder but not in the file, when I import with Replace, then it stays as it is.
+- When I choose the file, then MAME's files are checked first, and the dry run says how many games MAME will show.
+- Given the new MAME version dropped `oldset.zip` and I deleted its file, when I import the new list with **Replace**, then the dry run reads "1 removed" and the game leaves the library; with Merge it stays.
+- Given `22vp931.zip` (a device file my set needs) is on disk in the MAME folder but not in the file, when I import with Replace, then the dry run reads "1 game hidden (not in the file)" and it leaves MAME's lists; it is still in the Hidden tab, and its file is untouched. With Merge it stays as it is.
+- Given I tick **Games come only from this gamelist** before a Replace, when I scan MAME later, then no game is added to MAME, and Settings → Systems → MAME shows the option on.
+- Given an earlier Replace hid `kof98.zip` and a new list includes it, when I import it with Replace, then it shows again; a game I hid myself stays hidden.
 - Given the file lists `newset.zip` that isn't on disk yet, when I import, then it appears as missing, and after I copy the file and rescan, it is present with the imported details.
 - Given FinalBurn Neo also has a missing `oldset.zip`, when I import into MAME with Replace, then FinalBurn Neo's games are exactly as they were.
 - When I press Import, then a copy of the library is saved in the backups folder first, and the dialog names it.

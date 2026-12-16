@@ -200,3 +200,41 @@ describe('library migrations', () => {
     }
   });
 });
+
+describe('foreign keys to games', () => {
+  it('FR-LIB-14: every column that references games leads an index, so removing games stays fast', () => {
+    const client = library.db.$client;
+    const tables = client
+      .prepare("select name from sqlite_master where type = 'table'")
+      .pluck()
+      .all() as string[];
+    const unindexed: string[] = [];
+    for (const table of tables) {
+      const keys = client.prepare(`pragma foreign_key_list("${table}")`).all() as Array<{
+        table: string;
+        from: string;
+      }>;
+      for (const key of keys.filter((k) => k.table === 'games')) {
+        const leading = (
+          client.prepare(`pragma index_list("${table}")`).all() as Array<{
+            name: string;
+          }>
+        ).map(
+          (index) =>
+            (
+              client.prepare(`pragma index_info("${index.name}")`).all() as Array<{ name: string }>
+            )[0]?.name,
+        );
+        // An INTEGER PRIMARY KEY is the rowid and has no index entry.
+        const rowid = (
+          client.prepare(`pragma table_info("${table}")`).all() as Array<{
+            name: string;
+            pk: number;
+          }>
+        ).some((column) => column.name === key.from && column.pk === 1);
+        if (!leading.includes(key.from) && !rowid) unindexed.push(`${table}.${key.from}`);
+      }
+    }
+    expect(unindexed).toEqual([]);
+  });
+});
