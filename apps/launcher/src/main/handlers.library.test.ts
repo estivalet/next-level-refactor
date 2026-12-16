@@ -129,6 +129,7 @@ async function setup(withLibrary: boolean) {
         afterWrite: () => undefined,
         scanSystem: () => Promise.resolve(),
         setGamelistOnly: () => Promise.resolve(),
+        isGamelistOnly: () => false,
         log: { warn: () => undefined },
         emit: () => undefined,
         clock: () => new Date(Date.UTC(2026, 9, 21)),
@@ -263,10 +264,18 @@ describe('library handlers', () => {
   it('FR-LIB-11, US-C15: library.gamelistImport.apply without a preview is CONFLICT', async () => {
     const { router } = await setup(true);
     expect(
-      await router.handle('library.gamelistImport.apply', { token: 'x', mode: 'replace' }),
+      await router.handle('library.gamelistImport.apply', {
+        token: 'x',
+        details: 'replace',
+        onlyListed: true,
+      }),
     ).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
     expect(
-      await router.handle('library.gamelistImport.apply', { token: 'x', mode: 'wipe' }),
+      await router.handle('library.gamelistImport.apply', {
+        token: 'x',
+        details: 'wipe',
+        onlyListed: true,
+      }),
     ).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
   });
 

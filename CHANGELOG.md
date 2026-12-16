@@ -15,10 +15,9 @@ M10-1 — polish before 1.0.
   game (details panel or right-click) and lists the marks in its own tab. The launcher never
   deletes files: delete them in Explorer, and the next scan moves them to Missing.
 - **Import gamelist** (FR-LIB-11, US-C15): a system's header has **Import gamelist…**, which
-  reads an EmulationStation `gamelist.xml` into that system only. A preview shows what **Merge**
-  (fill in the details the file has) or **Replace** (make the details match the file, and remove
-  the missing games it doesn't list) would do before anything is written. Favorites, play
-  history, collections and the fields you edited are kept, present games are never removed, and
+  reads an EmulationStation `gamelist.xml` into that system only. A preview shows what the
+  import would do before anything is written. Favorites, play history, collections, scraped art
+  and the fields you edited are kept, present games are never removed, and
   the library is backed up to the backups folder before each import (the last 3 are kept).
 - **Cleanup script** (FR-LIB-20, US-C14): the Delete later tab exports a PowerShell script that
   sends the marked games' files to the Recycle Bin, in every storage location (with a `.cue`'s
@@ -95,12 +94,15 @@ M10-1 — polish before 1.0.
 
 ### Fixed
 
-- **Import gamelist with Replace** (FR-LIB-11, US-C15): games the file doesn't list are now hidden
-  when their files are there (an arcade set's BIOS and device files, for example), and shown
-  again when a later list includes them. The system's files are checked before the preview and
-  again after Import, so the preview counts what is on disk and says how many games the system
-  will show. A new per-system option, **Games come only from an imported gamelist** (Settings →
-  Systems, or a checkbox in the Replace import), keeps scans from adding other games to it.
+- **Import gamelist** (FR-LIB-11, US-C15): the dialog now has two separate choices: **Details**
+  (Merge keeps the details the file doesn't have, scraped ones included; Replace makes them match
+  the file) and **Show only the games in this file**, which hides the games the file doesn't list
+  when their files are there (an arcade set's BIOS, device and parent files) and shows them again
+  when a later list includes them. Merge with only the listed games keeps scraped descriptions.
+  The system's files are checked before the preview and again after Import, so the preview
+  counts what is on disk and says how many games the system will show. A new per-system option,
+  **Games come only from an imported gamelist** (Settings → Systems, or a checkbox in the dialog),
+  keeps scans from adding other games to it.
 - Removing missing games (FR-LIB-14) and Import gamelist → Replace no longer freeze the Library
   on large systems: removing 60,000 games took over a minute and now takes about 2 seconds. The
   library gains three indexes on the next start (it is backed up first, as for every update).

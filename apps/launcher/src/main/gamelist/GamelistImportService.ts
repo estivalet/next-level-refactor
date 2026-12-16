@@ -4,6 +4,7 @@ import {
   GAMELIST_SKIPPED_SHOWN,
   type ErrorCode,
   type GamelistImportApply,
+  type GamelistImportMode,
   type GamelistImportPick,
   type GamelistImportPreview,
   type GamelistImportResult,
@@ -38,6 +39,8 @@ export interface GamelistImportDeps {
   scanSystem: (systemId: string) => Promise<void>;
   /** Turns on the system's "games come only from an imported gamelist" setting. */
   setGamelistOnly: (systemId: string) => Promise<void>;
+  /** The system's "games come only from an imported gamelist" setting is on. */
+  isGamelistOnly: (systemId: string) => boolean;
   log: { warn(context: object, msg: string): void };
   emit: EmitEvent;
   clock: () => Date;
@@ -59,8 +62,8 @@ const hashOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 
 /**
  * Imports an EmulationStation `gamelist.xml` into one system (FR-LIB-11, US-C15). `pick` reads the
- * file, scans the system without adding games (so present and missing are current) and plans both
- * modes; `apply` re-reads it (CONFLICT when it changed), backs up `library.db`, writes the plan into
+ * file, scans the system without adding games (so present and missing are current) and plans each
+ * choice (Merge or Replace details, all or only listed games); `apply` re-reads it (CONFLICT when it changed), backs up `library.db`, writes the plan into
  * that system only in one transaction, then scans it again so listed files show as present. Main
  * keeps the picked file: the renderer only names the preview by its token.
  */
@@ -86,8 +89,12 @@ export class GamelistImportService {
     // The preview counts what is on disk now: which games are present or missing.
     await deps.scanSystem(systemId);
     const games = deps.repo.systemGames(systemId);
-    const merge = planGamelistImport(entries, games, 'merge');
-    const replace = planGamelistImport(entries, games, 'replace');
+    const countsOf = (details: GamelistImportMode) => ({
+      all: planGamelistImport(entries, games, { details, onlyListed: false }).counts,
+      onlyListed: planGamelistImport(entries, games, { details, onlyListed: true }).counts,
+    });
+    // Skipped entries don't depend on the choices.
+    const { skipped } = planGamelistImport(entries, games, { details: 'merge', onlyListed: false });
     const token = deps.newToken();
     this.picked = { token, systemId, path, hash: hashOf(bytes) };
     return {
@@ -95,14 +102,19 @@ export class GamelistImportService {
       token,
       file: basename(path),
       entries: entries.length,
-      merge: merge.counts,
-      replace: replace.counts,
-      skipped: replace.skipped.slice(0, GAMELIST_SKIPPED_SHOWN),
-      skippedTotal: replace.skipped.length,
+      counts: { merge: countsOf('merge'), replace: countsOf('replace') },
+      gamelistOnly: deps.isGamelistOnly(systemId),
+      skipped: skipped.slice(0, GAMELIST_SKIPPED_SHOWN),
+      skippedTotal: skipped.length,
     };
   }
 
-  async apply({ token, mode, gamelistOnly }: GamelistImportApply): Promise<GamelistImportResult> {
+  async apply({
+    token,
+    details,
+    onlyListed,
+    gamelistOnly,
+  }: GamelistImportApply): Promise<GamelistImportResult> {
     const { deps } = this;
     const picked = this.picked;
     if (picked?.token !== token) fail('CONFLICT', { reason: 'noPick' });
@@ -115,7 +127,7 @@ export class GamelistImportService {
       const backup = await deps.backup();
       const written = deps.repo.write(
         picked.systemId,
-        (games) => planGamelistImport(entries, games, mode),
+        (games) => planGamelistImport(entries, games, { details, onlyListed }),
         deps.clock(),
       );
       this.picked = null;

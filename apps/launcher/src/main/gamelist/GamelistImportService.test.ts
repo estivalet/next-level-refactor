@@ -22,6 +22,7 @@ let deps: GamelistImportDeps & {
   afterWrite: Mock<(systemId: string) => void>;
   scanSystem: Mock<(systemId: string) => Promise<void>>;
   setGamelistOnly: Mock<(systemId: string) => Promise<void>>;
+  isGamelistOnly: Mock<(systemId: string) => boolean>;
 };
 let ids: number[];
 
@@ -49,6 +50,7 @@ beforeEach(async () => {
     afterWrite: vi.fn<(systemId: string) => void>(),
     scanSystem: vi.fn<(systemId: string) => Promise<void>>(() => Promise.resolve()),
     setGamelistOnly: vi.fn<(systemId: string) => Promise<void>>(() => Promise.resolve()),
+    isGamelistOnly: vi.fn<(systemId: string) => boolean>(() => false),
     log: { warn: () => undefined },
     emit: vi.fn<EmitEvent>(),
     clock: () => new Date(Date.UTC(2026, 11, 15)),
@@ -75,15 +77,17 @@ async function errorOf(run: () => Promise<unknown>): Promise<AppError> {
 }
 
 describe('GamelistImportService', () => {
-  it('FR-LIB-11, US-C15: pick previews both modes and writes nothing', async () => {
+  it('FR-LIB-11, US-C15: pick previews each Details choice, with all or only listed games, and writes nothing', async () => {
+    const all = { matched: 1, changed: 1, added: 1, removed: 0, hidden: 0, shown: 0, total: 3 };
+    const onlyListed = { ...all, removed: 1, total: 2 };
     const preview = await service().pick({ systemId: 'mame' });
     expect(preview).toEqual({
       status: 'ready',
       token: 'token-1',
       file: 'gamelist.xml',
       entries: 3,
-      merge: { matched: 1, changed: 1, added: 1, removed: 0, hidden: 0, shown: 0, total: 3 },
-      replace: { matched: 1, changed: 1, added: 1, removed: 1, hidden: 0, shown: 0, total: 2 },
+      counts: { merge: { all, onlyListed }, replace: { all, onlyListed } },
+      gamelistOnly: false,
       skipped: [{ path: '../outside.zip', reason: 'outsideFolder' }],
       skippedTotal: 1,
     });
@@ -101,7 +105,15 @@ describe('GamelistImportService', () => {
     });
     const preview = await service().pick({ systemId: 'mame' });
     expect(deps.scanSystem).toHaveBeenCalledWith('mame');
-    expect(preview).toMatchObject({ replace: { removed: 0, hidden: 1, total: 2 } });
+    expect(preview).toMatchObject({
+      counts: { replace: { onlyListed: { removed: 0, hidden: 1, total: 2 } } },
+    });
+  });
+
+  it('FR-LIB-11, US-C15: the preview says whether the system takes its games only from gamelists', async () => {
+    deps.isGamelistOnly.mockReturnValue(true);
+    expect(await service().pick({ systemId: 'mame' })).toMatchObject({ gamelistOnly: true });
+    expect(deps.isGamelistOnly).toHaveBeenCalledWith('mame');
   });
 
   it('FR-LIB-11: pick is BUSY while a scan or import runs, before any dialog', async () => {
@@ -117,9 +129,13 @@ describe('GamelistImportService', () => {
     deps.scanSystem.mockImplementation(() => Promise.reject(new Error('scan failed')));
     const imports = service();
     await expect(imports.pick({ systemId: 'mame' })).rejects.toThrow('scan failed');
-    expect((await errorOf(() => imports.apply({ token: 'token-1', mode: 'replace' }))).code).toBe(
-      'CONFLICT',
-    );
+    expect(
+      (
+        await errorOf(() =>
+          imports.apply({ token: 'token-1', details: 'replace', onlyListed: true }),
+        )
+      ).code,
+    ).toBe('CONFLICT');
   });
 
   it('FR-LIB-11, US-C15: after the write the system is scanned again, so listed files show as present', async () => {
@@ -130,7 +146,7 @@ describe('GamelistImportService', () => {
     });
     const imports = service();
     await imports.pick({ systemId: 'mame' });
-    await imports.apply({ token: 'token-1', mode: 'replace' });
+    await imports.apply({ token: 'token-1', details: 'replace', onlyListed: true });
     expect(order).toEqual(['scan:oldset.zip,pacman.zip', 'scan:newset.zip,pacman.zip']);
   });
 
@@ -140,7 +156,7 @@ describe('GamelistImportService', () => {
     const imports = service();
     await imports.pick({ systemId: 'mame' });
     deps.scanSystem.mockImplementation(() => Promise.reject(new Error('drive gone')));
-    const result = await imports.apply({ token: 'token-1', mode: 'replace' });
+    const result = await imports.apply({ token: 'token-1', details: 'replace', onlyListed: true });
     expect(result.added).toBe(1);
     expect(gamesIn('mame')).toEqual(['newset.zip', 'pacman.zip']);
     expect(warn).toHaveBeenCalledWith(
@@ -152,10 +168,15 @@ describe('GamelistImportService', () => {
   it('FR-LIB-11, US-C15: apply turns on games-only-from-a-gamelist when asked, and only then', async () => {
     const imports = service();
     await imports.pick({ systemId: 'mame' });
-    await imports.apply({ token: 'token-1', mode: 'replace' });
+    await imports.apply({ token: 'token-1', details: 'replace', onlyListed: true });
     expect(deps.setGamelistOnly).not.toHaveBeenCalled();
     await imports.pick({ systemId: 'mame' });
-    await imports.apply({ token: 'token-1', mode: 'replace', gamelistOnly: true });
+    await imports.apply({
+      token: 'token-1',
+      details: 'replace',
+      onlyListed: true,
+      gamelistOnly: true,
+    });
     expect(deps.setGamelistOnly).toHaveBeenCalledWith('mame');
   });
 
@@ -190,7 +211,7 @@ describe('GamelistImportService', () => {
     });
     const imports = service();
     await imports.pick({ systemId: 'mame' });
-    const result = await imports.apply({ token: 'token-1', mode: 'replace' });
+    const result = await imports.apply({ token: 'token-1', details: 'replace', onlyListed: true });
 
     expect(order).toEqual(['backup:oldset.zip,pacman.zip']);
     expect(result).toEqual({
@@ -212,17 +233,26 @@ describe('GamelistImportService', () => {
 
   it('FR-LIB-11: apply without a matching pick, or a second time, is CONFLICT and writes nothing', async () => {
     const imports = service();
-    expect((await errorOf(() => imports.apply({ token: 'token-1', mode: 'merge' }))).code).toBe(
-      'CONFLICT',
-    );
+    expect(
+      (
+        await errorOf(() =>
+          imports.apply({ token: 'token-1', details: 'merge', onlyListed: false }),
+        )
+      ).code,
+    ).toBe('CONFLICT');
     await imports.pick({ systemId: 'mame' });
-    expect((await errorOf(() => imports.apply({ token: 'other', mode: 'merge' }))).code).toBe(
-      'CONFLICT',
-    );
-    await imports.apply({ token: 'token-1', mode: 'merge' });
-    expect((await errorOf(() => imports.apply({ token: 'token-1', mode: 'merge' }))).code).toBe(
-      'CONFLICT',
-    );
+    expect(
+      (await errorOf(() => imports.apply({ token: 'other', details: 'merge', onlyListed: false })))
+        .code,
+    ).toBe('CONFLICT');
+    await imports.apply({ token: 'token-1', details: 'merge', onlyListed: false });
+    expect(
+      (
+        await errorOf(() =>
+          imports.apply({ token: 'token-1', details: 'merge', onlyListed: false }),
+        )
+      ).code,
+    ).toBe('CONFLICT');
     expect(deps.backup).toHaveBeenCalledTimes(1);
   });
 
@@ -230,7 +260,9 @@ describe('GamelistImportService', () => {
     const imports = service();
     await imports.pick({ systemId: 'mame' });
     files.set(FILE, GAMELIST.replace('Pac-Man', 'Changed'));
-    const error = await errorOf(() => imports.apply({ token: 'token-1', mode: 'replace' }));
+    const error = await errorOf(() =>
+      imports.apply({ token: 'token-1', details: 'replace', onlyListed: true }),
+    );
     expect(error).toMatchObject({ code: 'CONFLICT', details: { reason: 'fileChanged' } });
     expect(gamesIn('mame')).toEqual(['oldset.zip', 'pacman.zip']);
     expect(deps.backup).not.toHaveBeenCalled();
@@ -240,9 +272,13 @@ describe('GamelistImportService', () => {
     const imports = service();
     await imports.pick({ systemId: 'mame' });
     deps.busy = () => true;
-    expect((await errorOf(() => imports.apply({ token: 'token-1', mode: 'replace' }))).code).toBe(
-      'BUSY',
-    );
+    expect(
+      (
+        await errorOf(() =>
+          imports.apply({ token: 'token-1', details: 'replace', onlyListed: true }),
+        )
+      ).code,
+    ).toBe('BUSY');
     expect(gamesIn('mame')).toEqual(['oldset.zip', 'pacman.zip']);
   });
 
@@ -250,7 +286,9 @@ describe('GamelistImportService', () => {
     deps.backup.mockImplementation(() => Promise.reject(new Error('disk full')));
     const imports = service();
     await imports.pick({ systemId: 'mame' });
-    await expect(imports.apply({ token: 'token-1', mode: 'replace' })).rejects.toThrow('disk full');
+    await expect(
+      imports.apply({ token: 'token-1', details: 'replace', onlyListed: true }),
+    ).rejects.toThrow('disk full');
     expect(gamesIn('mame')).toEqual(['oldset.zip', 'pacman.zip']);
     expect(
       library.db.$client

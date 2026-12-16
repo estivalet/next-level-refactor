@@ -26,6 +26,8 @@ export interface GamelistImportParts {
   scan: Pick<ScanService, 'start' | 'whenIdle' | 'status'>;
   settings: Pick<SettingsService, 'update'>;
   log: { warn(context: object, msg: string): void };
+  /** The system's "games come only from an imported gamelist" setting is on. */
+  isGamelistOnly: (systemId: string) => boolean;
 }
 
 /** The gamelist.xml import (FR-LIB-11, US-C15) on the open library, with the real disk. */
@@ -51,6 +53,7 @@ export function createGamelistImport(parts: GamelistImportParts): GamelistImport
       const saved = await parts.settings.update((current) => withGamelistOnly(current, systemId));
       if (!saved.ok) throw new AppErrorException(saved.error);
     },
+    isGamelistOnly: parts.isGamelistOnly,
     log: parts.log,
     emit: parts.emit,
     clock,

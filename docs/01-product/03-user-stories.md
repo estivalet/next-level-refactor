@@ -145,15 +145,16 @@ As a collector cleaning my ROM folders, I want the launcher to write a script th
 *Owner request 2026-12-14, built 2026-12-15.* As a collector who builds a clean MAME romset with my own script, I want to import the `gamelist.xml` it writes into MAME, so each new MAME version's list replaces the old one without editing games by hand.
 - Given MAME has `pacman.zip` titled "pacman" and the file lists `./pacman.zip` named "Pac-Man" (1980, Namco), when I choose **Import gamelist…** on MAME, pick the file and **Merge**, then the dry run reads "1 changed" and, after I confirm, the game is "Pac-Man", 1980, Namco.
 - Given Pac-Man has a description and the file's entry has none, when I import with **Replace**, then the description is cleared; with **Merge** it stays.
-- Given I locked Pac-Man's title, when I import in either mode, then the title stays mine.
+- Given I scraped Pac-Man's description and art and the file's entry has no description, when I import with **Merge** and **Show only the games in this file**, then the description and art stay, and the games the file doesn't list are hidden.
+- Given I locked Pac-Man's title, when I import with either Details choice, then the title stays mine.
 - Given Pac-Man is a favorite with 12 plays, when I import a file that says `<favorite>false</favorite>` and `<playcount>0</playcount>`, then it is still a favorite with 12 plays.
 - When I choose the file, then MAME's files are checked first, and the dry run says how many games MAME will show.
-- Given the new MAME version dropped `oldset.zip` and I deleted its file, when I import the new list with **Replace**, then the dry run reads "1 removed" and the game leaves the library; with Merge it stays.
-- Given `22vp931.zip` (a device file my set needs) is on disk in the MAME folder but not in the file, when I import with Replace, then the dry run reads "1 game hidden (not in the file)" and it leaves MAME's lists; it is still in the Hidden tab, and its file is untouched. With Merge it stays as it is.
-- Given I tick **Games come only from this gamelist** before a Replace, when I scan MAME later, then no game is added to MAME, and Settings → Systems → MAME shows the option on.
-- Given an earlier Replace hid `kof98.zip` and a new list includes it, when I import it with Replace, then it shows again; a game I hid myself stays hidden.
+- Given the new MAME version dropped `oldset.zip` and I deleted its file, when I import the new list with **Show only the games in this file**, then the dry run reads "1 removed" and the game leaves the library; without it, it stays.
+- Given `22vp931.zip` (a device file my set needs) is on disk in the MAME folder but not in the file, when I import with **Show only the games in this file**, then the dry run reads "1 game hidden (not in the file)" and it leaves MAME's lists; it is still in the Hidden tab, and its file is untouched. Without it, it stays as it is.
+- Given I tick **Games come only from this gamelist** under Show only the games in this file, when I scan MAME later, then no game is added to MAME, and Settings → Systems → MAME shows the option on; the next import starts with only the listed games ticked.
+- Given an earlier import hid `kof98.zip` and a new list includes it, when I import it with only the listed games, then it shows again; a game I hid myself stays hidden.
 - Given the file lists `newset.zip` that isn't on disk yet, when I import, then it appears as missing, and after I copy the file and rescan, it is present with the imported details.
-- Given FinalBurn Neo also has a missing `oldset.zip`, when I import into MAME with Replace, then FinalBurn Neo's games are exactly as they were.
+- Given FinalBurn Neo also has a missing `oldset.zip`, when I import into MAME with only the listed games, then FinalBurn Neo's games are exactly as they were.
 - When I press Import, then a copy of the library is saved in the backups folder first, and the dialog names it.
 - When the dry run is showing and I press Cancel, then nothing in the library changes; no file on disk is ever changed except that backup.
 

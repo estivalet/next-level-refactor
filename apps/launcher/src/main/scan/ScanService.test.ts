@@ -85,7 +85,7 @@ describe('ScanService', () => {
     );
     new GamelistImportRepository(library.db).write(
       'nintendo-64',
-      (games) => planGamelistImport(entries ?? [], games, 'replace'),
+      (games) => planGamelistImport(entries ?? [], games, { details: 'replace', onlyListed: true }),
       new Date(Date.UTC(2026, 11, 16)),
     );
     const hidden = () =>

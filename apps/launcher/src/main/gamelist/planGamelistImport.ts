@@ -1,4 +1,5 @@
 import type {
+  GamelistImportChoice,
   GamelistImportCounts,
   GamelistImportMode,
   GamelistSkipReason,
@@ -42,7 +43,7 @@ export interface GamelistPlan {
   removals: number[];
   /** Replace only: present games the file doesn't list, to hide (and remember as hidden by it). */
   hides: number[];
-  /** Replace only: listed games an earlier Replace hid, to show again. */
+  /** Only listed games: listed games an earlier import hid, to show again. */
   shows: number[];
   skipped: Array<{ path: string; reason: GamelistSkipReason }>;
   counts: GamelistImportCounts;
@@ -78,16 +79,17 @@ function changes(game: SystemGame, entry: GamelistDetails, mode: GamelistImportM
 
 /**
  * What importing a gamelist does to one system (FR-LIB-11, US-C15); pure, so the preview and the
- * apply plan alike. Only `games` (the system's own rows) are ever touched: listed ones are updated,
- * unlisted entries become missing games, and Replace makes the system show only the listed games:
- * it removes unlisted games whose files are missing, hides unlisted present ones (BIOS and device
- * files: never removed, a scan would add them back) and shows listed ones an earlier Replace hid.
+ * apply plan alike. Only `games` (the system's own rows) are ever touched: listed ones are updated
+ * as `details` says, unlisted entries become missing games, and `onlyListed` makes the system show
+ * only the listed games: it removes unlisted games whose files are missing, hides unlisted present
+ * ones (BIOS, device and parent sets: never removed, a scan would add them back) and shows listed
+ * ones an earlier import hid.
  * A game only a collection holds, or one the user hid, is left as it is.
  */
 export function planGamelistImport(
   entries: readonly GamelistEntry[],
   games: readonly SystemGame[],
-  mode: GamelistImportMode,
+  { details: mode, onlyListed }: GamelistImportChoice,
 ): GamelistPlan {
   const byPath = new Map(games.map((game) => [keyOf(game.relPath), game]));
   const seen = new Set<string>();
@@ -131,7 +133,7 @@ export function planGamelistImport(
   }
   // The games the system shows afterwards (missing ones included), before the added ones.
   let shown: number;
-  if (mode === 'replace') {
+  if (onlyListed) {
     const unlisted = games.filter((game) => !game.collectionOnly && !seen.has(keyOf(game.relPath)));
     plan.removals = unlisted.filter((game) => game.missing).map((game) => game.id);
     plan.hides = unlisted.filter((game) => !game.missing && !game.hidden).map((game) => game.id);
@@ -139,7 +141,7 @@ export function planGamelistImport(
     // A game the user hid stays hidden.
     shown = listed.filter((game) => !game.hidden || game.importHidden).length;
   } else {
-    // Merge keeps every game shown now and lists the collection-only ones the file names.
+    // Every game shown now stays shown, and so do the collection-only ones the file names.
     shown =
       games.filter((game) => !game.collectionOnly && !game.hidden).length +
       listed.filter((game) => game.collectionOnly && !game.hidden).length;
