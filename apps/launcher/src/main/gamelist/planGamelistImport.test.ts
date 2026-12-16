@@ -20,6 +20,8 @@ function game(id: number, relPath: string, more: Partial<SystemGame> = {}): Syst
     relPath,
     missing: false,
     collectionOnly: false,
+    hidden: false,
+    importHidden: false,
     locked: [],
     details: { ...details, title: relPath.replace(/\..*$/, '') },
     ...more,
@@ -39,7 +41,15 @@ describe('planGamelistImport', () => {
     expect(plan.updates).toEqual([
       { id: 1, set: { title: 'Pac-Man', year: 1980, developer: 'Namco' }, listed: false },
     ]);
-    expect(plan.counts).toEqual({ matched: 1, changed: 1, added: 0, removed: 0 });
+    expect(plan.counts).toEqual({
+      matched: 1,
+      changed: 1,
+      added: 0,
+      removed: 0,
+      hidden: 0,
+      shown: 0,
+      total: 1,
+    });
   });
 
   it('FR-LIB-11, US-C15: Replace also clears the details the file leaves empty, but never the title', () => {
@@ -67,7 +77,15 @@ describe('planGamelistImport', () => {
     });
     const plan = planGamelistImport([pacman], [same], 'merge');
     expect(plan.updates).toEqual([]);
-    expect(plan.counts).toEqual({ matched: 1, changed: 0, added: 0, removed: 0 });
+    expect(plan.counts).toEqual({
+      matched: 1,
+      changed: 0,
+      added: 0,
+      removed: 0,
+      hidden: 0,
+      shown: 0,
+      total: 1,
+    });
   });
 
   it('FR-LIB-11: paths match whatever their case and ./ or backslashes', () => {
@@ -135,5 +153,44 @@ describe('planGamelistImport', () => {
     ]);
     expect(plan.updates.map((u) => u.set.title)).toEqual(['Pac-Man']);
     expect(plan.inserts).toEqual([]);
+  });
+
+  it('FR-LIB-11, US-C15: Replace hides the present games the file does not list; Merge hides none', () => {
+    const games = [
+      game(1, 'pacman.zip'),
+      game(2, 'aleck64.zip'),
+      game(3, 'gone.zip', { missing: true }),
+      game(4, 'collected.zip', { collectionOnly: true }),
+      game(5, 'mine.zip', { hidden: true }),
+    ];
+    const replace = planGamelistImport([pacman], games, 'replace');
+    expect(replace.hides).toEqual([2]);
+    expect(replace.removals).toEqual([3]);
+    expect(replace.counts).toMatchObject({ hidden: 1, removed: 1, total: 1 });
+    const merge = planGamelistImport([pacman], games, 'merge');
+    expect(merge.hides).toEqual([]);
+    // Merge keeps every visible game: pacman, aleck64 and the missing one.
+    expect(merge.counts).toMatchObject({ hidden: 0, total: 3 });
+  });
+
+  it('FR-LIB-11, US-C15: Replace shows a listed game an earlier import hid, never one the user hid', () => {
+    const games = [
+      game(1, 'pacman.zip', { hidden: true, importHidden: true }),
+      game(2, 'galaga.zip', { hidden: true }),
+    ];
+    const plan = planGamelistImport([pacman, { path: './galaga.zip' }], games, 'replace');
+    expect(plan.shows).toEqual([1]);
+    expect(plan.hides).toEqual([]);
+    expect(plan.counts).toMatchObject({ shown: 1, hidden: 0, total: 1 });
+    expect(planGamelistImport([pacman], games, 'merge').shows).toEqual([]);
+  });
+
+  it('FR-LIB-11: the total counts the games added from the file', () => {
+    const plan = planGamelistImport(
+      [pacman, { path: './newset.zip' }],
+      [game(1, 'pacman.zip'), game(2, 'bios.zip')],
+      'replace',
+    );
+    expect(plan.counts).toMatchObject({ matched: 1, added: 1, hidden: 1, total: 2 });
   });
 });

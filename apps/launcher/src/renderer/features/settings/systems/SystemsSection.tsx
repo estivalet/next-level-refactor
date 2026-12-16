@@ -16,6 +16,7 @@ import {
 import { filterSystems, withSystem } from './filterSystems.ts';
 import { SystemEditor } from './SystemEditor.tsx';
 import { NewSystemForm } from './NewSystemForm.tsx';
+import { GamelistOnlyField } from './GamelistOnlyField.tsx';
 import { ScanExclusionsField } from './ScanExclusionsField.tsx';
 import { ScanSystemButton } from './ScanSystemButton.tsx';
 import { SystemList } from './SystemList.tsx';
@@ -69,18 +70,28 @@ export function SystemsSection({ focus }: { focus?: FocusRequest }) {
           />
         );
         const exclusionsField = (systemId: string, folderName: string) => (
-          <ScanExclusionsField
-            exclusions={draft.systems[systemId]?.scanExclusions}
-            systemDirs={systemFolders(draft.storage.locations, folderName)}
-            error={
-              Object.entries(errors).find(([path]) =>
-                path.startsWith(`systems.${systemId}.scanExclusions`),
-              )?.[1]
-            }
-            onChange={(scanExclusions) => {
-              update((current) => withSystem(current, systemId, { scanExclusions }));
-            }}
-          />
+          <>
+            <GamelistOnlyField
+              checked={draft.systems[systemId]?.gamelistOnly === true}
+              onChange={(on) => {
+                update((current) =>
+                  withSystem(current, systemId, { gamelistOnly: on ? true : undefined }),
+                );
+              }}
+            />
+            <ScanExclusionsField
+              exclusions={draft.systems[systemId]?.scanExclusions}
+              systemDirs={systemFolders(draft.storage.locations, folderName)}
+              error={
+                Object.entries(errors).find(([path]) =>
+                  path.startsWith(`systems.${systemId}.scanExclusions`),
+                )?.[1]
+              }
+              onChange={(scanExclusions) => {
+                update((current) => withSystem(current, systemId, { scanExclusions }));
+              }}
+            />
+          </>
         );
         const addSystem = (input: { name: string; extensions: string[] }) => {
           const taken = systems.map((s) => s.id);

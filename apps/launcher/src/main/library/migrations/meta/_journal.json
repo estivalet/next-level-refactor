@@ -162,6 +162,20 @@
       "when": 1795558997134,
       "tag": "0022_cheerful_imperial_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797447694435,
+      "tag": "0023_clumsy_hulk",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797447699276,
+      "tag": "0024_early_whirlwind",
+      "breakpoints": true
     }
   ]
 }

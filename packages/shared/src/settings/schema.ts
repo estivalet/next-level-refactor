@@ -174,6 +174,12 @@ export const SystemSettingsSchema = z.object({
   launchboxPlatform: z.string().min(1).max(120).optional(),
   /** Names and folders the scan skips (FR-LIB-15); added to the catalog's rules, no default. */
   scanExclusions: ScanExclusionsSchema.optional(),
+  /**
+   * FR-LIB-11, US-C15: the system's games come only from an imported gamelist. Scans then add no
+   * games to it (they still find present and missing ones), so BIOS and device files stay out.
+   * Absent means off, like the other per-system options.
+   */
+  gamelistOnly: z.boolean().optional(),
 });
 
 export type SystemSettings = z.output<typeof SystemSettingsSchema>;

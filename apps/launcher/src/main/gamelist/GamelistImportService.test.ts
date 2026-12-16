@@ -20,6 +20,8 @@ let deps: GamelistImportDeps & {
   emit: Mock<EmitEvent>;
   backup: Mock<() => Promise<string>>;
   afterWrite: Mock<(systemId: string) => void>;
+  scanSystem: Mock<(systemId: string) => Promise<void>>;
+  setGamelistOnly: Mock<(systemId: string) => Promise<void>>;
 };
 let ids: number[];
 
@@ -45,6 +47,9 @@ beforeEach(async () => {
     busy: () => false,
     backup: vi.fn<() => Promise<string>>(() => Promise.resolve('library-2026-12-15-gamelist.db')),
     afterWrite: vi.fn<(systemId: string) => void>(),
+    scanSystem: vi.fn<(systemId: string) => Promise<void>>(() => Promise.resolve()),
+    setGamelistOnly: vi.fn<(systemId: string) => Promise<void>>(() => Promise.resolve()),
+    log: { warn: () => undefined },
     emit: vi.fn<EmitEvent>(),
     clock: () => new Date(Date.UTC(2026, 11, 15)),
     newToken: () => 'token-1',
@@ -77,13 +82,81 @@ describe('GamelistImportService', () => {
       token: 'token-1',
       file: 'gamelist.xml',
       entries: 3,
-      merge: { matched: 1, changed: 1, added: 1, removed: 0 },
-      replace: { matched: 1, changed: 1, added: 1, removed: 1 },
+      merge: { matched: 1, changed: 1, added: 1, removed: 0, hidden: 0, shown: 0, total: 3 },
+      replace: { matched: 1, changed: 1, added: 1, removed: 1, hidden: 0, shown: 0, total: 2 },
       skipped: [{ path: '../outside.zip', reason: 'outsideFolder' }],
       skippedTotal: 1,
     });
     expect(gamesIn('mame')).toEqual(['oldset.zip', 'pacman.zip']);
     expect(deps.backup).not.toHaveBeenCalled();
+  });
+
+  it('FR-LIB-11, US-C15: pick scans the system first, so the preview matches the disk', async () => {
+    // The scan finds oldset's file again: Replace then hides it instead of removing it.
+    deps.scanSystem.mockImplementation((systemId) => {
+      library.db.$client
+        .prepare("update games set missing = 0 where system_id = ? and rel_path = 'oldset.zip'")
+        .run(systemId);
+      return Promise.resolve();
+    });
+    const preview = await service().pick({ systemId: 'mame' });
+    expect(deps.scanSystem).toHaveBeenCalledWith('mame');
+    expect(preview).toMatchObject({ replace: { removed: 0, hidden: 1, total: 2 } });
+  });
+
+  it('FR-LIB-11: pick is BUSY while a scan or import runs, before any dialog', async () => {
+    deps.busy = () => true;
+    const pickFile = vi.fn(() => Promise.resolve(FILE));
+    deps.pickFile = pickFile;
+    expect((await errorOf(() => service().pick({ systemId: 'mame' }))).code).toBe('BUSY');
+    expect(pickFile).not.toHaveBeenCalled();
+    expect(deps.scanSystem).not.toHaveBeenCalled();
+  });
+
+  it('FR-LIB-11: a scan that fails stops the pick, and nothing can be applied', async () => {
+    deps.scanSystem.mockImplementation(() => Promise.reject(new Error('scan failed')));
+    const imports = service();
+    await expect(imports.pick({ systemId: 'mame' })).rejects.toThrow('scan failed');
+    expect((await errorOf(() => imports.apply({ token: 'token-1', mode: 'replace' }))).code).toBe(
+      'CONFLICT',
+    );
+  });
+
+  it('FR-LIB-11, US-C15: after the write the system is scanned again, so listed files show as present', async () => {
+    const order: string[] = [];
+    deps.scanSystem.mockImplementation(() => {
+      order.push(`scan:${gamesIn('mame').join(',')}`);
+      return Promise.resolve();
+    });
+    const imports = service();
+    await imports.pick({ systemId: 'mame' });
+    await imports.apply({ token: 'token-1', mode: 'replace' });
+    expect(order).toEqual(['scan:oldset.zip,pacman.zip', 'scan:newset.zip,pacman.zip']);
+  });
+
+  it('FR-LIB-11: a scan that fails after the write is logged; the import still stands', async () => {
+    const warn = vi.fn();
+    deps.log = { warn };
+    const imports = service();
+    await imports.pick({ systemId: 'mame' });
+    deps.scanSystem.mockImplementation(() => Promise.reject(new Error('drive gone')));
+    const result = await imports.apply({ token: 'token-1', mode: 'replace' });
+    expect(result.added).toBe(1);
+    expect(gamesIn('mame')).toEqual(['newset.zip', 'pacman.zip']);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ systemId: 'mame' }),
+      'scan after a gamelist import failed',
+    );
+  });
+
+  it('FR-LIB-11, US-C15: apply turns on games-only-from-a-gamelist when asked, and only then', async () => {
+    const imports = service();
+    await imports.pick({ systemId: 'mame' });
+    await imports.apply({ token: 'token-1', mode: 'replace' });
+    expect(deps.setGamelistOnly).not.toHaveBeenCalled();
+    await imports.pick({ systemId: 'mame' });
+    await imports.apply({ token: 'token-1', mode: 'replace', gamelistOnly: true });
+    expect(deps.setGamelistOnly).toHaveBeenCalledWith('mame');
   });
 
   it('FR-LIB-11: a cancelled dialog, a file that is not a gamelist or a huge file is reported', async () => {
@@ -125,6 +198,9 @@ describe('GamelistImportService', () => {
       changed: 1,
       added: 1,
       removed: 1,
+      hidden: 0,
+      shown: 0,
+      total: 2,
       backup: 'library-2026-12-15-gamelist.db',
     });
     expect(gamesIn('mame')).toEqual(['newset.zip', 'pacman.zip']);

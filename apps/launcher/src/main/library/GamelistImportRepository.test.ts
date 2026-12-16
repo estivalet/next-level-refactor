@@ -18,7 +18,7 @@ const row = (id: number | undefined) =>
     .prepare(
       `select g.system_id as systemId, g.rel_path as relPath, g.missing, g.collection_only as collectionOnly,
          m.title, m.sort_title as sortTitle, m.year, m.developer, m.description, m.genre,
-         s.favorite, s.play_count as playCount
+         s.favorite, s.hidden, s.play_count as playCount
        from games g join game_metadata m on m.game_id = g.id
        left join game_user_state s on s.game_id = g.id where g.id = ?`,
     )
@@ -69,7 +69,7 @@ describe('GamelistImportRepository', () => {
     );
     const plan = repo.write('mame', (games) => planGamelistImport(entries, games, 'replace'), NOW);
 
-    expect(plan.counts).toEqual({ matched: 1, changed: 1, added: 1, removed: 1 });
+    expect(plan.counts).toMatchObject({ matched: 1, changed: 1, added: 1, removed: 1, hidden: 1 });
     expect(row(ids.pacman)).toMatchObject({
       title: 'Pac-Man',
       sortTitle: 'pac-man',
@@ -79,7 +79,8 @@ describe('GamelistImportRepository', () => {
       playCount: 12,
     });
     expect(row(ids.oldset)).toBeUndefined();
-    expect(row(ids.homebrew)).toMatchObject({ title: 'homebrew', missing: 0 });
+    // Present but not listed: hidden, never removed.
+    expect(row(ids.homebrew)).toMatchObject({ title: 'homebrew', missing: 0, hidden: 1 });
     const added = client()
       .prepare("select id from games where system_id = 'mame' and rel_path = 'newset.zip'")
       .pluck()
@@ -124,12 +125,14 @@ describe('GamelistImportRepository', () => {
         updates: [{ id: ids.otherPacman, set: { title: 'Hijacked' }, listed: false }],
         inserts: [],
         removals: [ids.otherOldset],
+        hides: [ids.otherPacman],
+        shows: [],
         skipped: [],
-        counts: { matched: 1, changed: 1, added: 0, removed: 1 },
+        counts: { matched: 1, changed: 1, added: 0, removed: 1, hidden: 0, shown: 0, total: 0 },
       }),
       NOW,
     );
-    expect(row(ids.otherPacman)).toMatchObject({ title: 'pacman' });
+    expect(row(ids.otherPacman)).toMatchObject({ title: 'pacman', hidden: null });
     expect(row(ids.otherOldset)).toMatchObject({ missing: 1 });
   });
 
@@ -142,8 +145,10 @@ describe('GamelistImportRepository', () => {
         updates: [],
         inserts: [],
         removals: [ids.homebrew],
+        hides: [],
+        shows: [],
         skipped: [],
-        counts: { matched: 0, changed: 0, added: 0, removed: 1 },
+        counts: { matched: 0, changed: 0, added: 0, removed: 1, hidden: 0, shown: 0, total: 0 },
       }),
       NOW,
     );
@@ -164,8 +169,10 @@ describe('GamelistImportRepository', () => {
             { relPath: 'DUP.zip', details: {} },
           ],
           removals: [ids.oldset],
+          hides: [],
+          shows: [],
           skipped: [],
-          counts: { matched: 1, changed: 1, added: 2, removed: 1 },
+          counts: { matched: 1, changed: 1, added: 2, removed: 1, hidden: 0, shown: 0, total: 0 },
         }),
         NOW,
       ),
@@ -173,5 +180,31 @@ describe('GamelistImportRepository', () => {
     expect(row(ids.pacman)).toMatchObject({ title: 'pacman' });
     expect(row(ids.oldset)).toMatchObject({ missing: 1 });
     expect(countIn('mame')).toBe(3);
+  });
+
+  it('FR-LIB-11, US-C15: a game Replace hid shows again when a later list has it; one the user hid stays hidden', () => {
+    const ids = seed();
+    const repo = new GamelistImportRepository(library.db);
+    const [mine = 0] = seedGames(library.db, 'mame', [
+      { title: 'mine', relPath: 'mine.zip', hidden: true },
+    ]);
+    const replace = (games: string) =>
+      repo.write('mame', (rows) => planGamelistImport(xml(games), rows, 'replace'), NOW);
+
+    replace('<game><path>./pacman.zip</path></game>');
+    expect(row(ids.homebrew)).toMatchObject({ hidden: 1 });
+    expect(repo.systemGames('mame').find((g) => g.id === ids.homebrew)).toMatchObject({
+      hidden: true,
+      importHidden: true,
+    });
+
+    const plan = replace(
+      '<game><path>./pacman.zip</path></game><game><path>./homebrew.zip</path></game>' +
+        '<game><path>./mine.zip</path></game>',
+    );
+    expect(plan.counts).toMatchObject({ shown: 1, hidden: 0 });
+    expect(row(ids.homebrew)).toMatchObject({ hidden: 0 });
+    expect(row(mine)).toMatchObject({ hidden: 1 });
+    expect(repo.systemGames('mame').find((g) => g.id === ids.homebrew)?.importHidden).toBe(false);
   });
 });

@@ -18,19 +18,28 @@ const OPTION = 'flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-300'
 
 /**
  * Import an EmulationStation gamelist.xml into one system (FR-LIB-11, US-C15): choose the file,
- * see what Merge or Replace would do, then Import. Main keeps the file; nothing is written until
- * Import, and main backs up the library first.
+ * main checks the system's files, then see what Merge or Replace would do and Import. Main keeps
+ * the file; nothing is written until Import, and main backs up the library first. Replace can also
+ * make the gamelist the system's only source of games.
  */
 export function GamelistImportDialog({ systemId, systemName, onClose }: GamelistImportDialogProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<GamelistImportMode>('merge');
+  const [gamelistOnly, setGamelistOnly] = useState(false);
   const picking = useMutation({
     mutationFn: async () =>
       unwrap(await getBridge().invoke('library.gamelistImport.pick', { systemId })),
   });
   const applying = useMutation({
     mutationFn: async (token: string) =>
-      unwrap(await getBridge().invoke('library.gamelistImport.apply', { token, mode })),
+      unwrap(
+        await getBridge().invoke('library.gamelistImport.apply', {
+          token,
+          mode,
+          // Replace only: the checkbox is not offered with Merge.
+          ...(mode === 'replace' && gamelistOnly ? { gamelistOnly: true } : {}),
+        }),
+      ),
   });
   const preview = picking.data?.status === 'ready' ? picking.data : null;
   const counts: GamelistImportCounts | null = preview ? preview[mode] : null;
@@ -76,6 +85,11 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
             {t('library.gamelistImport.choose')}
           </button>
         )}
+        {picking.isPending && (
+          <p role="status" className="text-slate-400">
+            {t('library.gamelistImport.checking', { name: systemName })}
+          </p>
+        )}
         {picking.data?.status === 'invalid' && (
           <p className="text-red-400">
             {t(`library.gamelistImport.invalid.${picking.data.reason}`)}
@@ -111,7 +125,16 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
               {counts.removed > 0 && (
                 <li>{t('library.gamelistImport.removed', { count: counts.removed })}</li>
               )}
+              {counts.hidden > 0 && (
+                <li>{t('library.gamelistImport.hidden', { count: counts.hidden })}</li>
+              )}
+              {counts.shown > 0 && (
+                <li>{t('library.gamelistImport.shown', { count: counts.shown })}</li>
+              )}
             </ul>
+            <p className="font-medium text-white">
+              {t('library.gamelistImport.total', { count: counts.total, name: systemName })}
+            </p>
             {counts.removed > 0 && (
               <p className="rounded border border-amber-400/30 bg-amber-400/10 px-2 py-1.5 text-amber-200">
                 {t('library.gamelistImport.removeWarning', {
@@ -119,6 +142,18 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
                   name: systemName,
                 })}
               </p>
+            )}
+            {mode === 'replace' && (
+              <label className={OPTION}>
+                <input
+                  type="checkbox"
+                  checked={gamelistOnly}
+                  onChange={(event) => {
+                    setGamelistOnly(event.target.checked);
+                  }}
+                />
+                <span>{t('library.gamelistImport.gamelistOnly', { name: systemName })}</span>
+              </label>
             )}
             {preview.skippedTotal > 0 && (
               <div>
@@ -148,7 +183,11 @@ export function GamelistImportDialog({ systemId, systemName, onClose }: Gamelist
         <div aria-live="polite">
           {done && (
             <p className="text-emerald-400">
-              {t('library.gamelistImport.imported', { ...done, name: systemName })}
+              {t('library.gamelistImport.imported', {
+                ...done,
+                name: systemName,
+                count: done.total,
+              })}
             </p>
           )}
           {error && <p className="text-red-400">{t(errorMessageKey(error))}</p>}

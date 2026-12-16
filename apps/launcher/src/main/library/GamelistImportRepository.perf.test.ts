@@ -22,11 +22,14 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => library.cleanup());
 
-/** The new list: every game but the dropped ones, with details, plus 2,000 new sets. */
+/**
+ * The new list: every game but the dropped ones (4,000 missing, removed; 4,000 present, hidden),
+ * with details, plus 2,000 new sets.
+ */
 function gamelist(): string {
   const games: string[] = [];
   for (let i = 0; i < GAMES + 2000; i++) {
-    if (i < GAMES && i % 10 === 0) continue;
+    if (i < GAMES && (i % 10 === 0 || i % 10 === 5)) continue;
     games.push(
       `<game><path>./set${String(i)}.zip</path><name>Set ${String(i)}</name>` +
         `<desc>Arcade game number ${String(i)}.</desc><releasedate>19${String(80 + (i % 20))}0101T000000</releasedate>` +
@@ -48,7 +51,15 @@ describe('gamelist import performance', () => {
       new Date(Date.UTC(2026, 11, 15)),
     );
     const elapsed = performance.now() - started;
-    expect(plan.counts).toEqual({ matched: 36_000, changed: 36_000, added: 2000, removed: 4000 });
+    expect(plan.counts).toEqual({
+      matched: 32_000,
+      changed: 32_000,
+      added: 2000,
+      removed: 4000,
+      hidden: 4000,
+      shown: 0,
+      total: 34_000,
+    });
     expect(elapsed).toBeLessThan(perfBudget(15_000));
   }, 120_000);
 });

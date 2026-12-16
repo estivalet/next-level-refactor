@@ -95,6 +95,15 @@ M10-1 — polish before 1.0.
 
 ### Fixed
 
+- **Import gamelist with Replace** (FR-LIB-11, US-C15): games the file doesn't list are now hidden
+  when their files are there (an arcade set's BIOS and device files, for example), and shown
+  again when a later list includes them. The system's files are checked before the preview and
+  again after Import, so the preview counts what is on disk and says how many games the system
+  will show. A new per-system option, **Games come only from an imported gamelist** (Settings →
+  Systems, or a checkbox in the Replace import), keeps scans from adding other games to it.
+- Removing missing games (FR-LIB-14) and Import gamelist → Replace no longer freeze the Library
+  on large systems: removing 60,000 games took over a minute and now takes about 2 seconds. The
+  library gains three indexes on the next start (it is backed up first, as for every update).
 - Scan (FR-LIB-3): a game the NextLevelOS import kept only for a collection now joins its system
   when a scan finds its file, so it shows in the system's list, counts and the Relink list. Before,
   such files (e.g. ones moved out of a `! Japan` folder) stayed hidden after every rescan.

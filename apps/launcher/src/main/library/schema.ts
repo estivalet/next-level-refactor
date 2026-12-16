@@ -147,6 +147,8 @@ export const collectionGames = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.collectionId, table.gameId] }),
     index('collection_games_position').on(table.collectionId, table.position),
+    // Deleting a game cascades here by game_id; without it each delete scans the table (FR-LIB-14).
+    index('collection_games_game').on(table.gameId),
   ],
 );
 
@@ -183,7 +185,11 @@ export const launchLog = sqliteTable(
     errorCode: text('error_code'),
     stderrTail: text('stderr_tail'),
   },
-  (table) => [index('launch_log_started').on(table.startedAt)],
+  (table) => [
+    index('launch_log_started').on(table.startedAt),
+    // Deleting a game sets game_id null here (FR-LIB-14).
+    index('launch_log_game').on(table.gameId),
+  ],
 );
 
 /** One indexed media file per game and kind (`media/<kind>/<rom stem>.<ext>`), filled by the scan. */
@@ -201,6 +207,16 @@ export const gameMedia = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.gameId, table.kind] })],
 );
+
+/**
+ * Games a gamelist Replace hid because its file didn't list them (FR-LIB-11, US-C15): a later
+ * Replace that lists one shows it again. Games the user hid have no row and stay hidden.
+ */
+export const gamelistHidden = sqliteTable('gamelist_hidden', {
+  gameId: integer('game_id')
+    .primaryKey()
+    .references(() => games.id, { onDelete: 'cascade' }),
+});
 
 /** The last scrape of a game (FR-SCR-2, FR-SCR-5); no row = never scraped. */
 export const scrapeStatus = sqliteTable('scrape_status', {
@@ -278,6 +294,8 @@ export const scrapeJobItems = sqliteTable(
     primaryKey({ columns: [table.jobId, table.gameId] }),
     index('scrape_job_items_list').on(table.jobId, table.handledAt, table.gameId),
     index('scrape_job_items_outcome').on(table.jobId, table.outcome, table.handledAt, table.gameId),
+    // Deleting a game cascades here by game_id (FR-LIB-14).
+    index('scrape_job_items_game').on(table.gameId),
   ],
 );
 

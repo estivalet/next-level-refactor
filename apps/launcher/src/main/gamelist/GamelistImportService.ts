@@ -31,6 +31,14 @@ export interface GamelistImportDeps {
   backup: () => Promise<string>;
   /** After a write: the system's folder filters for the games it added (FR-LIB-18). */
   afterWrite: (systemId: string) => void;
+  /**
+   * Scans one system without adding games (present and missing only) and waits for it; rejects
+   * when the scan didn't complete.
+   */
+  scanSystem: (systemId: string) => Promise<void>;
+  /** Turns on the system's "games come only from an imported gamelist" setting. */
+  setGamelistOnly: (systemId: string) => Promise<void>;
+  log: { warn(context: object, msg: string): void };
   emit: EmitEvent;
   clock: () => Date;
   newToken: () => string;
@@ -50,9 +58,10 @@ function fail(code: ErrorCode, details?: unknown): never {
 const hashOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 /**
- * Imports an EmulationStation `gamelist.xml` into one system (FR-LIB-11, US-C15). `pick` reads and
- * plans the file for both modes and writes nothing; `apply` re-reads it (CONFLICT when it changed),
- * backs up `library.db`, then writes the plan into that system only, in one transaction. Main
+ * Imports an EmulationStation `gamelist.xml` into one system (FR-LIB-11, US-C15). `pick` reads the
+ * file, scans the system without adding games (so present and missing are current) and plans both
+ * modes; `apply` re-reads it (CONFLICT when it changed), backs up `library.db`, writes the plan into
+ * that system only in one transaction, then scans it again so listed files show as present. Main
  * keeps the picked file: the renderer only names the preview by its token.
  */
 export class GamelistImportService {
@@ -64,6 +73,7 @@ export class GamelistImportService {
   async pick({ systemId }: GamelistImportPick): Promise<GamelistImportPreview> {
     const { deps } = this;
     if (!deps.systemExists(systemId)) fail('NOT_FOUND', { systemId });
+    if (deps.busy()) fail('BUSY');
     this.picked = null;
     const path = await deps.pickFile();
     if (path === null) return { status: 'cancelled' };
@@ -73,6 +83,8 @@ export class GamelistImportService {
     const bytes = await deps.readFile(path);
     const entries = parseGamelist(bytes.toString('utf8'));
     if (entries === null) return { status: 'invalid', reason: 'notGamelist' };
+    // The preview counts what is on disk now: which games are present or missing.
+    await deps.scanSystem(systemId);
     const games = deps.repo.systemGames(systemId);
     const merge = planGamelistImport(entries, games, 'merge');
     const replace = planGamelistImport(entries, games, 'replace');
@@ -90,7 +102,7 @@ export class GamelistImportService {
     };
   }
 
-  async apply({ token, mode }: GamelistImportApply): Promise<GamelistImportResult> {
+  async apply({ token, mode, gamelistOnly }: GamelistImportApply): Promise<GamelistImportResult> {
     const { deps } = this;
     const picked = this.picked;
     if (picked?.token !== token) fail('CONFLICT', { reason: 'noPick' });
@@ -98,6 +110,8 @@ export class GamelistImportService {
     this.applying = true;
     try {
       const entries = await this.reread(picked);
+      // Saved first: when settings can't be written, nothing is imported.
+      if (gamelistOnly === true) await deps.setGamelistOnly(picked.systemId);
       const backup = await deps.backup();
       const written = deps.repo.write(
         picked.systemId,
@@ -105,6 +119,10 @@ export class GamelistImportService {
         deps.clock(),
       );
       this.picked = null;
+      // Listed games added as missing whose files are there become present now.
+      await deps.scanSystem(picked.systemId).catch((error: unknown) => {
+        deps.log.warn({ error, systemId: picked.systemId }, 'scan after a gamelist import failed');
+      });
       deps.afterWrite(picked.systemId);
       deps.emit('library.changed', { systems: [picked.systemId] });
       // A removed game may have been a collection's last one (FR-MENU-2).

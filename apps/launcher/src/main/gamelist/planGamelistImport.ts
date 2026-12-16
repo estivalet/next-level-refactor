@@ -18,6 +18,9 @@ export interface SystemGame {
   relPath: string;
   missing: boolean;
   collectionOnly: boolean;
+  hidden: boolean;
+  /** Hidden by an earlier Replace because its file didn't list it (`gamelist_hidden`). */
+  importHidden: boolean;
   /** Fields edited in the launcher (`locked_fields`): never changed by an import. */
   locked: readonly string[];
   details: Record<GamelistField, DetailValue> & { title: string };
@@ -37,6 +40,10 @@ export interface GamelistPlan {
   inserts: Array<{ relPath: string; details: GamelistDetails }>;
   /** Replace only: missing games of the system the file doesn't list. */
   removals: number[];
+  /** Replace only: present games the file doesn't list, to hide (and remember as hidden by it). */
+  hides: number[];
+  /** Replace only: listed games an earlier Replace hid, to show again. */
+  shows: number[];
   skipped: Array<{ path: string; reason: GamelistSkipReason }>;
   counts: GamelistImportCounts;
 }
@@ -72,8 +79,10 @@ function changes(game: SystemGame, entry: GamelistDetails, mode: GamelistImportM
 /**
  * What importing a gamelist does to one system (FR-LIB-11, US-C15); pure, so the preview and the
  * apply plan alike. Only `games` (the system's own rows) are ever touched: listed ones are updated,
- * unlisted entries become missing games, and Replace removes unlisted games whose files are missing
- * (never a present one, nor one only a collection holds).
+ * unlisted entries become missing games, and Replace makes the system show only the listed games:
+ * it removes unlisted games whose files are missing, hides unlisted present ones (BIOS and device
+ * files: never removed, a scan would add them back) and shows listed ones an earlier Replace hid.
+ * A game only a collection holds, or one the user hid, is left as it is.
  */
 export function planGamelistImport(
   entries: readonly GamelistEntry[],
@@ -86,9 +95,12 @@ export function planGamelistImport(
     updates: [],
     inserts: [],
     removals: [],
+    hides: [],
+    shows: [],
     skipped: [],
-    counts: { matched: 0, changed: 0, added: 0, removed: 0 },
+    counts: { matched: 0, changed: 0, added: 0, removed: 0, hidden: 0, shown: 0, total: 0 },
   };
+  const listed: SystemGame[] = [];
   for (const { path, ...entry } of entries) {
     if (path === null) {
       plan.skipped.push({ path: '', reason: 'noPath' });
@@ -111,18 +123,32 @@ export function planGamelistImport(
       continue;
     }
     plan.counts.matched += 1;
+    listed.push(game);
     const set = changes(game, entry, mode);
     if (Object.keys(set).length > 0 || game.collectionOnly) {
       plan.updates.push({ id: game.id, set, listed: game.collectionOnly });
     }
   }
+  // The games the system shows afterwards (missing ones included), before the added ones.
+  let shown: number;
   if (mode === 'replace') {
-    plan.removals = games
-      .filter((game) => game.missing && !game.collectionOnly && !seen.has(keyOf(game.relPath)))
-      .map((game) => game.id);
+    const unlisted = games.filter((game) => !game.collectionOnly && !seen.has(keyOf(game.relPath)));
+    plan.removals = unlisted.filter((game) => game.missing).map((game) => game.id);
+    plan.hides = unlisted.filter((game) => !game.missing && !game.hidden).map((game) => game.id);
+    plan.shows = listed.filter((game) => game.importHidden).map((game) => game.id);
+    // A game the user hid stays hidden.
+    shown = listed.filter((game) => !game.hidden || game.importHidden).length;
+  } else {
+    // Merge keeps every game shown now and lists the collection-only ones the file names.
+    shown =
+      games.filter((game) => !game.collectionOnly && !game.hidden).length +
+      listed.filter((game) => game.collectionOnly && !game.hidden).length;
   }
   plan.counts.changed = plan.updates.length;
   plan.counts.added = plan.inserts.length;
   plan.counts.removed = plan.removals.length;
+  plan.counts.hidden = plan.hides.length;
+  plan.counts.shown = plan.shows.length;
+  plan.counts.total = shown + plan.inserts.length;
   return plan;
 }

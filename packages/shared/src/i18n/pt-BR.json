@@ -479,6 +479,10 @@
       "launchboxPlatform": "Plataforma do LaunchBox",
       "launchboxHelp": "Deixe vazio para usar a plataforma do catálogo ({{default}}).",
       "launchboxHelpNone": "O catálogo não tem plataforma do LaunchBox para este sistema.",
+      "gamelistOnly": {
+        "label": "Os jogos vêm só de uma gamelist importada",
+        "help": "As varreduras continuam vendo quais jogos estão presentes ou ausentes, mas não adicionam novos. Use com Importar gamelist… na Biblioteca, por exemplo para deixar fora da lista os arquivos de BIOS e de dispositivos de um set de arcade."
+      },
       "exclusions": {
         "label": "Ignorar ao escanear",
         "help": "Arquivos e pastas que o escaneamento pula neste sistema, como atualizações e DLC. Num nome, * vale por quaisquer caracteres (*[v* ou *updates_dlcs); maiúsculas e minúsculas são iguais. Jogos já encontrados ficam ausentes no próximo escaneamento.",
@@ -1571,13 +1575,13 @@
     "gamelistImport": {
       "open": "Importar gamelist…",
       "title": "Importar uma gamelist em {{name}}",
-      "intro": "Escolha um gamelist.xml do EmulationStation com caminhos relativos à pasta de {{name}}. Só {{name}} muda, nada é gravado até você clicar em Importar, e a biblioteca é copiada antes.",
+      "intro": "Escolha um gamelist.xml do EmulationStation com caminhos relativos à pasta de {{name}}. Só {{name}} muda: os arquivos são verificados antes, nada é gravado até você clicar em Importar e a biblioteca é copiada antes.",
       "choose": "Escolher arquivo…",
       "file_one": "{{file}} · {{count}} jogo",
       "file_other": "{{file}} · {{count}} jogos",
       "mode": "Modo",
       "merge": "Mesclar: preenche os detalhes que o arquivo tem e mantém os outros",
-      "replace": "Substituir: deixa os detalhes iguais aos do arquivo e remove os jogos ausentes que ele não lista",
+      "replace": "Substituir: deixa os detalhes iguais aos do arquivo; jogos que ele não lista são ocultados, ou removidos quando ausentes",
       "matched": "{{count}} encontrados em {{name}}",
       "changed": "{{count}} alterados",
       "added": "{{count}} adicionados como ausentes",
@@ -1585,7 +1589,7 @@
       "removed_other": "{{count}} jogos ausentes removidos",
       "removeWarning_one": "Substituir remove {{count}} jogo ausente de {{name}} que o arquivo não lista.",
       "removeWarning_other": "Substituir remove {{count}} jogos ausentes de {{name}} que o arquivo não lista.",
-      "keeps": "Favoritos, histórico de jogo, notas, coleções e os campos que você editou ficam como estão. Jogos presentes nunca são removidos e nenhum arquivo no disco é alterado.",
+      "keeps": "Favoritos, histórico, notas, coleções e os campos que você editou ficam como estão. Jogos que você ocultou continuam ocultos, e nenhum arquivo no disco é alterado.",
       "skipped_one": "{{count}} entrada ignorada",
       "skipped_other": "{{count}} entradas ignoradas",
       "skippedMore": "…e mais {{count}}",
@@ -1601,7 +1605,16 @@
       "import": "Importar",
       "cancel": "Cancelar",
       "done": "Concluir",
-      "imported": "Importado em {{name}}: {{changed}} alterados, {{added}} adicionados, {{removed}} removidos. Cópia: {{backup}}"
+      "checking": "Verificando os arquivos de {{name}}…",
+      "hidden_one": "{{count}} jogo ocultado (fora do arquivo)",
+      "hidden_other": "{{count}} jogos ocultados (fora do arquivo)",
+      "shown_one": "{{count}} jogo oculto volta a aparecer",
+      "shown_other": "{{count}} jogos ocultos voltam a aparecer",
+      "total_one": "{{name}} vai mostrar {{count}} jogo",
+      "total_other": "{{name}} vai mostrar {{count}} jogos",
+      "gamelistOnly": "Os jogos vêm só desta gamelist: as varreduras não adicionam outros jogos a {{name}}, como arquivos de BIOS e de dispositivos",
+      "imported_one": "Importado em {{name}}: {{changed}} alterados, {{added}} adicionados, {{removed}} removidos, {{hidden}} ocultados. {{name}} mostra {{count}} jogo. Backup: {{backup}}",
+      "imported_other": "Importado em {{name}}: {{changed}} alterados, {{added}} adicionados, {{removed}} removidos, {{hidden}} ocultados. {{name}} mostra {{count}} jogos. Backup: {{backup}}"
     },
     "geminiBatch": {
       "finished_one": "O Gemini preencheu {{count}} jogo · salvos {{applied}} · revisão {{review}} · sem resposta {{notFound}} · falhas {{failed}}",
